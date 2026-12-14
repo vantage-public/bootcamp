@@ -27,6 +27,10 @@ invariants:
       let i = key.index_of(":");
       if i >= 0 { key = key.sub_string(i + 1); }
       table.with_condition(surreal::expr("person = type::record('person', {})", [key]));
+    exceptions:
+      # delete_message and delete_event remove everyone's bookmarks of the item they delete.
+      - { type: action, name: delete_message }
+      - { type: action, name: delete_event }
 hook:
   normalise: |
     if op == "insert" {

@@ -7,6 +7,7 @@ columns:
   project: { type: string, references: project }
   todo: { type: string, label: To-do, flags: [mandatory], references: todo }
   todo.title: { type: string, label: To-do }
+  project.name: { type: string, label: Project }
   title: { type: string, flags: [mandatory, title, searchable] }
   assignee: { type: string, references: { table: person, kind: has_one, name: assignee } }
   assignee.name: { type: string, label: Assignee }

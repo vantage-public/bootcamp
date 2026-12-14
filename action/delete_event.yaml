@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Deletes an event with everything hanging on it: its participants, its comments (and their
+# boosts), its boosts, its activity lines and anyone's bookmarks of it. Whoever made it may,
+# and so may an owner of its project. An exception on the comment, boost and bookmark rules
+# (they let only a row's own author or person delete it), so the body checks who is asking
+# first. The event is read under the caller's row rules.
+kind: script
+label: Delete event
+params:
+  event: { type: string }
+returns:
+  deleted: { type: bool }
+body: |
+  let e = table("event").get(args.event);
+  if e == () { fail("That event doesn't exist"); }
+  if !session.is_desktop() && `${e.created_by}` != `${session.person}` {
+    let mine = table("membership").where("project", e.project).where("person", session.person).first();
+    if mine == () || mine.role != "owner" { fail("Only whoever added it or a project owner can delete an event"); }
+  }
+  atomic {
+    for x in table("event_participant").where("event", e.id).list() { table("event_participant").delete(x.id); }
+    for c in table("comment").where("event", e.id).list() {
+      for b in table("boost").where("comment", c.id).list() { table("boost").delete(b.id); }
+      for a in table("activity").where("comment", c.id).list() { table("activity").delete(a.id); }
+      table("comment").delete(c.id);
+    }
+    for b in table("boost").where("event", e.id).list() { table("boost").delete(b.id); }
+    for a in table("activity").where("event", e.id).list() { table("activity").delete(a.id); }
+    for k in table("bookmark").where("event", e.id).list() { table("bookmark").delete(k.id); }
+    table("event").delete(e.id);
+  };
+  #{ deleted: true }

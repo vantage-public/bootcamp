@@ -44,6 +44,11 @@ invariants:
       - { type: action, name: accept_invitation }
       # delete_comment lets a project owner delete any comment of their project.
       - { type: action, name: delete_comment }
+      # delete_message and delete_event remove the comments of the item they delete.
+      - { type: action, name: delete_message }
+      - { type: action, name: delete_event }
+      # set_client_visible copies an item's new client setting onto its comments.
+      - { type: action, name: set_client_visible }
 hook:
   normalise: |
     if op == "insert" {
