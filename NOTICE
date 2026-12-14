@@ -1,0 +1,10 @@
+Bootcamp
+Copyright (c) 2026 the Bootcamp authors. Released under the MIT licence (see LICENSE).
+
+Bootcamp is an independent replacement for Basecamp. It contains no code, text, icons, images
+or styles from Basecamp. Its features and screen layout were studied by using Basecamp and its
+public API (https://github.com/basecamp/bc3-api); the "Move from Basecamp" feature reads and
+writes Basecamp data through that API with the user's own credentials.
+
+"Basecamp" is a trademark of 37signals, LLC. Bootcamp is not affiliated with or endorsed by
+37signals.
