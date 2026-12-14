@@ -8,12 +8,12 @@ import { ListChecks, Plus, Search } from "lucide-react";
 import type { Todolists, Todos } from "@/vantage.gen";
 import { useDb } from "@/lib/db";
 import { useProject } from "@/lib/project";
-import { useSession } from "@/lib/session";
 import { errorText } from "@/lib/actions";
 import { paths } from "@/lib/paths";
 import { PageCard, PageTitle } from "@/components/PageCard";
 import { EmptyState, Loading } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
+import { MoveFromBasecamp } from "@/components/MoveFromBasecamp";
 import { TodoListBlock } from "./TodoListBlock";
 import { ListForm } from "./ListForm";
 import { groupByList, sameOrder, useAssigneesByTodo, withOrder } from "./data";
@@ -25,8 +25,7 @@ import { groupByList, sameOrder, useAssigneesByTodo, withOrder } from "./data";
  */
 export const TodosPage = observer(function TodosPage() {
   const db = useDb();
-  const { projectId, project } = useProject();
-  const { isClient } = useSession();
+  const { projectId, project, isClient } = useProject();
   const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
@@ -134,6 +133,7 @@ export const TodosPage = observer(function TodosPage() {
             <Plus /> New list
           </Button>
         )}
+        <MoveFromBasecamp tools={["todolist", "todo"]} />
         <div className="relative">
           <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
           <input

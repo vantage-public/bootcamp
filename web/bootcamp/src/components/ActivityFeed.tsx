@@ -47,14 +47,38 @@ export function activityLink(a: Activity): string | null {
   if (!project) return null;
   if (a.subject_kind === "todo" && a.todo.id) return paths.todo(project, a.todo.id);
   if (a.subject_kind === "todolist" && a.todolist.id) return paths.todolist(project, a.todolist.id);
+  if (a.subject_kind === "message" && a.message.id) return paths.message(project, a.message.id);
+  if (a.subject_kind === "event" && a.event.id) return paths.event(project, a.event.id);
   return paths.project(project);
 }
 
-/** One sentence per line: who did what to which item, and when. */
-export function activitySentence(a: Activity): string {
+/**
+ * A project-level summary without the actor's name, which the feed already shows in bold:
+ * "Ada Moreno invited x@y" → "invited x@y", "Started the project X" → "started the project X".
+ */
+function withoutActor(summary: string, actor: string | null | undefined): string {
+  let s = summary.trim();
+  if (actor && s.startsWith(actor + " ")) s = s.slice(actor.length + 1);
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
+
+/** One sentence per line: who did what to which item (the verb part, after the actor's name). */
+export function activitySentence(a: Activity, actorName?: string | null): string {
   if (a.verb === "joined") return "joined the project";
-  if (a.subject_kind === "project") return a.summary ?? VERB[a.verb ?? ""] ?? "";
+  if (a.subject_kind === "project") return a.summary ? withoutActor(a.summary, actorName ?? a["actor.name"]) : (VERB[a.verb ?? ""] ?? "");
+  if (a.verb === "moved") return `moved ${KIND[a.subject_kind ?? ""] ?? "an item"} from Basecamp`;
   return `${VERB[a.verb ?? ""] ?? a.verb} ${KIND[a.subject_kind ?? ""] ?? "an item"}`;
+}
+
+/** The item's title shown as the link after the sentence, plus any trailing note. */
+function activityTitle(a: Activity): { title: string; note?: string } | null {
+  if (a.subject_kind === "project" || !a.summary) return null;
+  if (a.verb === "moved") {
+    // move_from_basecamp writes "Moved <title> from Basecamp[ (added there by <bot>)]".
+    const m = /^Moved ([\s\S]*) from Basecamp(?: \(([^)]*)\))?$/.exec(a.summary);
+    if (m) return { title: m[1] ?? a.summary, note: m[2] };
+  }
+  return { title: a.summary };
 }
 
 /**
@@ -71,23 +95,24 @@ export const ActivityFeed = observer(function ActivityFeed({ activity, showProje
       {items.map((a) => {
         const who = personOrName(byId, a.actor.id, a["actor.name"]);
         const to = activityLink(a);
-        const showSummary = a.subject_kind !== "project" && a.summary;
+        const item = activityTitle(a);
         return (
           <li key={a.id} className="flex gap-2.5">
             <Avatar person={who} size={compact ? "sm" : "md"} />
             <div className="min-w-0 flex-1 text-[13px] leading-snug">
               <div>
-                <span className="font-semibold">{who?.name ?? "Someone"}</span> {activitySentence(a)}
-                {showSummary && (
+                <span className="font-semibold">{who?.name ?? "Someone"}</span> {activitySentence(a, who?.name)}
+                {item && (
                   <>
                     {": "}
                     {to ? (
                       <Link to={to} className="text-primary hover:underline">
-                        {a.summary}
+                        {item.title}
                       </Link>
                     ) : (
-                      a.summary
+                      item.title
                     )}
+                    {item.note && <span className="text-muted-foreground"> ({item.note})</span>}
                   </>
                 )}
               </div>
