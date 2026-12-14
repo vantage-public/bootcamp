@@ -40,7 +40,35 @@
 - Wanted: someone signing up with the email of a row made earlier without a password (a person moved from Basecamp) keeps that row and its id.
 - Tried: `session.sign_up(#{ id: <existing id>, … })` after deleting the row; looked for a signed-out way to set a password on an existing identity.
 - Happened: ``session.sign_up: `id` is assigned by `sign_up` ``. `session.set_password` runs only on the desktop, and the identity table is reachable only through the session built-ins.
-- Workaround: sign_up makes a new account and moves every link from the placeholder to it, then deletes the placeholder (21 link columns listed in `action/sign_up.yaml`). A verb such as `session.claim(id, password_hash)` for an identity with no password would keep the id.
+- Workaround: sign_up (only with an invite link that names the placeholder) makes a new account and moves the placeholder's links in that project to it, then deletes the placeholder when nothing else names it (`lib/claim.rhai`). A verb such as `session.claim(id, password_hash)` for an identity with no password would keep the id.
+
+## A write refused by a `with_condition` rule reports as a failure, not a refusal
+
+- Wanted: a client's insert into a team-only table (a SurrealDB subquery rule: `project IN (SELECT … role != 'client')`) refused with the rule's reason, and the access test's `expect: refused` to pass.
+- Tried: `table.with_condition(surreal::expr(…))` in a datasource and a table rule script; an access test inserting outside the set.
+- Happened: the write doesn't land, but the answer is "the write failed, not refused: record does not belong to this set (table: \"todolist\")", with no rule named. A plain `table.where(..)` condition gives "refused: outside …'s set".
+- Workaround: a `before_insert` hook (`lib/team.rhai`) reads the caller's membership and throws the reason first; the rule stays the real guard.
+
+## A `throw` inside a lib/ function fails the hook instead of refusing
+
+- Wanted: one shared check in `lib/team.rhai` that refuses a hook's write with a message.
+- Tried: `throw "…"` inside the module function, called from `hook: before_insert`.
+- Happened: the hook reports `hook_failed: true` ("Runtime error: …"), so an access test sees a failed write, not a refusal.
+- Workaround: the function returns the message and the hook throws it (`let why = team::team_refusal(…); if why != () { throw why; }`).
+
+## An action called from a signed-out body must itself be signed-out
+
+- Wanted: sign_up (signed out) calls a helper action that re-points a claimed placeholder's rows.
+- Tried: `actions.claim_placeholder(…)` from sign_up, with and without the helper in `session.signed_out`.
+- Happened: "action `claim_placeholder` needs a signed-in session; only those listed in `session.signed_out` run signed out", also after adding it to the list (the API's `sign_in:` list seems to decide).
+- Workaround: the helper is a `lib/claim.rhai` function; the body passes it a map of `table(key)` handles, since lib helpers have no `table()`.
+
+## Access-test revert check flags unchanged `chat_line` rows
+
+- Wanted: patch and delete cases on `chat_line` (a table with a `type: binary` column most rows leave empty).
+- Tried: `patch:` / `delete:` cases as a member; refused and allowed both.
+- Happened: every such case is red and the run dirty: "`chat_line` record `chat_line:c1` isn't as it was after the revert", though the stored row reads back unchanged.
+- Workaround: the chat author rule is checked live over the API (refused patch and delete of someone else's line, allowed patch of one's own); the access test keeps only an insert case.
 
 ## cmd tables can't be limited to a role in an API
 

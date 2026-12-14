@@ -14,19 +14,25 @@ columns:
   position: { type: int }
   basecamp_id: { type: int, label: Basecamp id }
 invariants:
-  # Team only: clients (person kind `client`) see no rows of this table and can't write it.
+  # Team only: rows of projects where the caller's membership is owner or member. A client of
+  # the project sees none and can't write any (keyed on the membership role, not person.kind).
   id:
     script: |
-      if session.kind == "client" {
-        table.where("id", "is", null());
-        table.before_insert(|record| throw "Card tables and chat are for the team only");
-        table.before_update(|record| throw "Card tables and chat are for the team only");
-        table.before_delete(|id| throw "Card tables and chat are for the team only");
-      }
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}) AND role != 'client')", [key]));
+    exceptions:
+      # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
 hook:
   before_insert: |
     if record.project == () && record.card != () {
       let p = table("card").get(record.card);
       if p != () { record.project = p.project; }
     }
+    import "team" as team;
+    let why = team::team_refusal(table("membership"), session, record.project, "Card tables");
+    if why != () { throw why; }
     record

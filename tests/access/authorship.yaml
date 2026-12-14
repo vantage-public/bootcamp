@@ -1,0 +1,70 @@
+# Only its author edits or deletes a comment, a boost or a chat line. A project owner deletes
+# someone else's comment only through the delete_comment action (proven live, not here: access
+# tests don't run actions).
+app: bootcamp
+table: comment
+cases:
+  - name: a member can't edit someone else's comment
+    as: member.ben
+    record: { body: "<p>Can we keep 30 days of backups?</p>" }
+    patch: { body: "<p>Changed by Ben</p>" }
+    expect: refused
+
+  - name: a client edits their own comment
+    as: client.clara
+    record: { body: "<p>Thank you, excited to start!</p>" }
+    patch: { body: "<p>Thank you, so excited to start!</p>" }
+    expect: allowed
+
+  - name: a member can't delete someone else's comment
+    as: member.ben
+    record: { body: "<p>Can we keep 30 days of backups?</p>" }
+    delete: true
+    expect: refused
+
+  - name: an owner can't delete a client's comment directly
+    as: member.ada
+    record: { body: "<p>Could we add a page about catering?</p>" }
+    delete: true
+    expect: refused
+
+  - name: a client deletes their own comment
+    as: client.clara
+    record: { body: "<p>Could we add a page about catering?</p>" }
+    delete: true
+    expect: allowed
+
+  - name: nobody posts a comment in someone else's name
+    as: member.ben
+    insert: { message: "message:kickoff", author: "person:ada", body: "<p>Ada never said this</p>" }
+    expect: refused
+
+  - name: a member can't remove someone else's boost
+    as: member.ada
+    table: boost
+    record: { content: "🎉", author: "person:ben" }
+    delete: true
+    expect: refused
+
+  - name: a member removes their own boost
+    as: member.ben
+    table: boost
+    record: { content: "🎉", author: "person:ben" }
+    delete: true
+    expect: allowed
+
+  - name: nobody boosts in someone else's name
+    as: member.ben
+    table: boost
+    insert: { message: "message:kickoff", author: "person:ada", content: "👏" }
+    expect: refused
+
+  # Chat lines follow the same author rule (table/chat_line.yaml invariants.author). Patch and
+  # delete cases on chat_line are left out: the run's revert check reports `chat_line` rows
+  # "isn't as it was after the revert" although the stored rows are unchanged (FEEDBACK.md); the
+  # rule is checked live instead (agents/decisions-log.md).
+  - name: nobody chats in someone else's name
+    as: member.ben
+    table: chat_line
+    insert: { project: "project:bakery", author: "person:ada", body: Ada never said this }
+    expect: refused

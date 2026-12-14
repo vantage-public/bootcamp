@@ -17,19 +17,40 @@ columns:
 references:
   boosts: { table: boost, kind: has_many, foreign_key: chat_line }
 invariants:
-  # Team only: clients (person kind `client`) see no rows of this table and can't write it.
+  # Team only: rows of projects where the caller's membership is owner or member. A client of
+  # the project sees none and can't write any (keyed on the membership role, not person.kind).
   id:
     script: |
-      if session.kind == "client" {
-        table.where("id", "is", null());
-        table.before_insert(|record| throw "Card tables and chat are for the team only");
-        table.before_update(|record| throw "Card tables and chat are for the team only");
-        table.before_delete(|id| throw "Card tables and chat are for the team only");
-      }
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}) AND role != 'client')", [key]));
+    exceptions:
+      # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
+  # A line is posted in one's own name, and only its author edits or deletes it.
+  author:
+    script: |
+      let me = session.person;
+      table.before_insert(|record| if record.author != me { throw "A chat line is posted in your own name" });
+      table.before_update(|record, stored| if stored.author != me || record.author != me { throw "Only its author can edit a chat line" });
+      table.before_delete(|id, row| if row.author != me { throw "Only its author can delete a chat line" });
+    exceptions:
+      # The move copies Basecamp chat lines under their Basecamp authors.
+      - { type: action, name: move_from_basecamp }
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
 hook:
   normalise: |
     if op == "insert" {
       if record.created_at == () { record.created_at = now(); }
       if record.author == () && session != () && session.person != () { record.author = session.person; }
     }
+    record
+  # The team rule refuses a client's insert; this gives them the reason (lib/team.rhai).
+  before_insert: |
+    import "team" as team;
+    let why = team::team_refusal(table("membership"), session, record.project, "Chats");
+    if why != () { throw why; }
     record

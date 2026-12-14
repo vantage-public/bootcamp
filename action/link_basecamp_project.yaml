@@ -1,7 +1,11 @@
 # yaml-language-server: $schema=./action-schema-1.json
 # Links a Bootcamp project to its Basecamp twin (project.basecamp_id), so each tool can list
-# the twin's items and move them. The team only, never clients. `basecamp_project_id: 0`
-# unlinks. The twin is picked from the `basecamp_projects` list (table bc_project).
+# the twin's items and move them. Only the project's owners may link or unlink.
+# `basecamp_project_id: 0` unlinks. The twin is picked from the `basecamp_projects` list (table
+# bc_project). A Basecamp project is linked to at most one Bootcamp project: the body checks
+# every project, past the caller's row rules (this action is an exception on project's own
+# rule, so its owner check reads membership, which keeps its rule), and the UNIQUE index
+# project_basecamp backs it up.
 kind: script
 label: Link to Basecamp
 params:
@@ -12,12 +16,12 @@ returns:
   basecamp_id: { type: int, required: false }
   name: { type: string, required: false }
 body: |
-  let project = table("project").get(args.project);
-  if project == () { fail("No such project"); }
   if !session.is_desktop() {
     let mine = table("membership").where("project", args.project).where("person", session.person).first();
-    if mine == () || mine.role == "client" { fail("Only the project's team can link it to Basecamp"); }
+    if mine == () || mine.role != "owner" { fail("Only the project's owners can link it to Basecamp"); }
   }
+  let project = table("project").get(args.project);
+  if project == () { fail("No such project"); }
   let pid = `${project.id}`;
   if args.basecamp_project_id == 0 {
     table("project").patch(args.project, #{ basecamp_id: () });
@@ -25,7 +29,8 @@ body: |
   }
   let twin = table("bc_project").where("id", args.basecamp_project_id).first();
   if twin == () { fail("Basecamp has no such project"); }
+  // Every project, not only the caller's (the rule is lifted here): one twin, one project.
   let other = table("project").where("basecamp_id", args.basecamp_project_id).first();
-  if other != () && `${other.id}` != pid { fail(`That Basecamp project is already linked to ${other.name}`); }
+  if other != () && `${other.id}` != pid { fail("That Basecamp project is already linked to another Bootcamp project"); }
   table("project").patch(args.project, #{ basecamp_id: args.basecamp_project_id });
   #{ project: pid, basecamp_id: args.basecamp_project_id, name: twin.name }

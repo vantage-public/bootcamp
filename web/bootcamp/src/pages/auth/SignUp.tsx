@@ -7,8 +7,8 @@ import { Input, Label } from "@/components/ui/input";
 import { AuthFrame } from "./AuthFrame";
 
 /**
- * Create an account (the `sign_up` action). Invitations waiting for the email are claimed;
- * `?invite=<token>` (from an invite link) claims that one too.
+ * Create an account (the `sign_up` action). Only `?invite=<token>` (from an invite link) joins a
+ * project: the email alone claims no invitation.
  */
 export function SignUp() {
   const { me, signUp } = useSession();

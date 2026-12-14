@@ -190,11 +190,15 @@ entities:
       default_sort: -created_at
 
 actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment,
+  # A project owner deletes someone else's comment (authors delete their own directly).
+  delete_comment,
   # Move from Basecamp (team only; each body refuses clients): pick a twin, list a tool's
   # items still in Basecamp, move one.
   basecamp_projects, link_basecamp_project, basecamp_items, move_from_basecamp]
 
 media:
+  # `signed_in` reads the row by id as the request's session, through every row rule: a
+  # non-member, or a client asking for a file hidden from clients, gets 404.
   /media/uploads/: { table: upload, column: file, access: signed_in }
   /media/chat/: { table: chat_line, column: file, access: signed_in }
 

@@ -84,6 +84,59 @@ scenarios:
         do: { action: invite_person, args: { project: $bakery, email: "not-an-email" } }
         fails: "valid email"
 
+  # A placeholder (made by a move, no password) is handed over only through an invitation that
+  # names it, accepted with that invitation's token. The email alone never claims it.
+  invite-a-placeholder:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: Inviting the email of a placeholder makes an invitation that names it, not a membership
+        before: |
+          set("person", "person:pat", #{ name: "Pat Client", email: "pat@client.test", kind: "client", placeholder: true, basecamp_id: 53700070 });
+          set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
+          set("comment", "comment:pat1", #{ project: "project:bakery", todo: "todo:menu", author: "person:pat", body: "Looks good" });
+        do: { action: invite_person, args: { project: $bakery, email: "Pat@Client.test", role: client } }
+        assert:
+          - result.result == "invited"
+          - bakery_invites.count() == 1
+          - bakery_invites.first().person == "person:pat"
+          - bakery_members.count() == 4
+        what_if: [invite-a-synthetic-address, invite-for-a-placeholder]
+      - step: Clara opens that link while signed in and takes over Pat's comment and membership
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        # (In a test the identity table `account` is a store of its own; Clara needs a row there
+        # to be signed in. Live, person and account are the same rows.)
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-link-0001" });
+        do: { action: accept_invitation, args: { token: "pat-link-0001" } }
+        assert:
+          - result.project == "project:bakery"
+          - table("comment").get("comment:pat1").author == "person:clara"
+          - table("person").get("person:pat") == ()
+          - table("person").get("person:clara").basecamp_id == 53700070
+          # Clara was already a client of the bakery: Pat's membership is dropped, not doubled
+          - bakery_members.count() == 3
+          - bakery_members.where("person", "person:clara").count() == 1
+          - bakery_invites.first().accepted_at != ()
+
+  invite-a-synthetic-address:
+    steps:
+      - step: A placeholder's made-up address can't be invited
+        do: { action: invite_person, args: { project: $bakery, email: "basecamp-53700070@placeholder.invalid" } }
+        fails: "real email"
+
+  invite-for-a-placeholder:
+    steps:
+      - step: A real address invited for a placeholder without one names that placeholder
+        before: |
+          set("person", "person:quinn", #{ name: "Quinn", email: "basecamp-53700071@placeholder.invalid", kind: "client", placeholder: true });
+        do: { action: invite_person, args: { project: $bakery, email: "quinn@client.test", role: client, placeholder: "person:quinn" } }
+        assert:
+          - result.result == "invited"
+          - table("invitation").where("email", "quinn@client.test").first().person == "person:quinn"
+
   create-a-project:
     session: desktop
     clock: 2026-12-14T10:00:00Z

@@ -1,0 +1,98 @@
+# What a person sees follows their membership role in each row's project, not a global kind.
+# Dan is on the team of Spring hiring and a client of the bakery project (his person.kind says
+# "client", which the rules don't read).
+app: bootcamp
+table: todo
+cases:
+  - name: as a bakery client, Dan sees only the bakery to-dos of client-visible lists
+    as: mixed.dan
+    list: { where: { project: "project:bakery" }, count: 3 }
+
+  - name: as a hiring team member, Dan sees every hiring to-do
+    as: mixed.dan
+    list: { where: { project: "project:hiring" }, count: 2 }
+
+  - name: Dan can't open a bakery to-do hidden from clients
+    as: mixed.dan
+    record: { title: Set up hosting and backups }
+    read: { visible: false }
+
+  - name: Dan sees the hiring chat
+    as: mixed.dan
+    table: chat_line
+    list: { where: { project: "project:hiring" }, count: 1 }
+
+  - name: Dan sees no bakery chat
+    as: mixed.dan
+    table: chat_line
+    list: { where: { project: "project:bakery" }, count: 0 }
+
+  - name: Dan posts in the hiring chat
+    as: mixed.dan
+    table: chat_line
+    insert: { project: "project:hiring", body: Two more applications today }
+    expect: allowed
+
+  - name: Dan can't post in the bakery chat
+    as: mixed.dan
+    table: chat_line
+    insert: { project: "project:bakery", body: Hello bakery team }
+    expect: refused
+
+  - name: Dan sees no bakery card columns
+    as: mixed.dan
+    table: card_column
+    list: { where: { project: "project:bakery" }, count: 0 }
+
+  - name: Dan sees the hiring card columns
+    as: mixed.dan
+    table: card_column
+    list: { where: { project: "project:hiring" }, count: 4 }
+
+  - name: Dan can't add a card to the bakery
+    as: mixed.dan
+    table: card
+    insert: { card_column: "card_column:bakery_todo", title: Client card }
+    expect: refused
+
+  - name: Dan writes a team-only message in hiring
+    as: mixed.dan
+    table: message
+    insert: { project: "project:hiring", subject: Shortlist thoughts, client_visible: false }
+    expect: allowed
+
+  - name: Dan can't write a team-only message in the bakery
+    as: mixed.dan
+    table: message
+    insert: { project: "project:bakery", subject: Secret, client_visible: false }
+    expect: refused
+
+  - name: Dan can't read the bakery's team-only file
+    as: mixed.dan
+    table: upload
+    record: { filename: costs.txt }
+    read: { visible: false }
+
+  - name: Dan reads the hiring file
+    as: mixed.dan
+    table: upload
+    record: { filename: brief.txt }
+    read: { visible: true, columns: { id: shown, project: shown, "project.name": shown, folder: shown, "folder.title": shown, filename: shown, description: shown, content_type: shown, size: shown, file: shown, position: shown, client_visible: shown, uploaded_by: shown, "uploaded_by.name": shown, created_at: shown, basecamp_id: shown, comment_count: shown } }
+
+  - name: a member reads the bakery's team-only file
+    as: member.ben
+    table: upload
+    record: { filename: costs.txt }
+    read: { visible: true, columns: { id: shown, project: shown, "project.name": shown, folder: shown, "folder.title": shown, filename: shown, description: shown, content_type: shown, size: shown, file: shown, position: shown, client_visible: shown, uploaded_by: shown, "uploaded_by.name": shown, created_at: shown, basecamp_id: shown, comment_count: shown } }
+
+  - name: a client of the bakery can't read the team-only file
+    as: client.clara
+    table: upload
+    record: { filename: costs.txt }
+    read: { visible: false }
+
+  - name: a non-member can't read the hiring file
+    as: client.clara
+    table: upload
+    record: { filename: brief.txt }
+    read: { visible: false }

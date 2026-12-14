@@ -8,11 +8,11 @@
 # - The team only (members and owners); clients never.
 # - Safe to run again: every copied row keeps its `basecamp_id` (UNIQUE in the schema). When
 #   the item is already in Bootcamp the copy is skipped and only the trash is retried.
-# - People are matched by Basecamp person id, then by email (no email in Basecamp:
-#   basecamp-<id>@placeholder.invalid). A missing one becomes a placeholder row with no
-#   password, which sign_up with that email claims. Clients also get a client membership and
-#   an invitation; team people get no membership and no login (team accounts come from
-#   company sign-up). Bots are skipped: their items are credited to the mover.
+# - People are matched by Basecamp person id, then by email among the project's members (no
+#   email in Basecamp: basecamp-<id>@placeholder.invalid). A missing one becomes a placeholder
+#   row with no password, claimed only through an invitation that names it. Clients also get a
+#   client membership and, with a real email, that invitation; team people get no membership
+#   and no login. Bots are skipped: their items are credited to the mover.
 # - Authors and dates stay Basecamp's. One activity line says who moved it.
 # - A file's bytes are downloaded after the rows commit; a run that fails there leaves a
 #   one-byte placeholder, and the next run downloads again before trashing.
@@ -39,13 +39,13 @@ body: |
   if !(args.tool in tools) { fail("Pick what to move: todolist, todo, message, event, card, doc, upload, folder or chat_line"); }
   let project = table("project").get(args.project);
   if project == () { fail("No such project"); }
-  if project.basecamp_id == () { fail("Link this project to its Basecamp project first"); }
   let me = ();
   if !session.is_desktop() {
     me = session.person;
     let mine = table("membership").where("project", args.project).where("person", me).first();
     if mine == () || mine.role == "client" { fail("Only the project's team can move items from Basecamp"); }
   }
+  if project.basecamp_id == () { fail("Link this project to its Basecamp project first"); }
   let pid = `${project.id}`;
   if !pid.contains(":") { pid = `project:${pid}`; }
   let bp = project.basecamp_id;
@@ -80,9 +80,10 @@ body: |
     // by the next run (its basecamp_id is taken) and stay incomplete.
     let result = atomic {
       // People (bots never reach here: bc_cmd.py leaves them out). Matched by Basecamp id, then
-      // email; no email gets basecamp-<id>@placeholder.invalid. A missing person is created as a
-      // placeholder (no password; sign_up with that email claims the row).
-      // - Clients: kind client, a client membership, and an invitation so they can sign up.
+      // by email among the project's members; no email gets basecamp-<id>@placeholder.invalid. A
+      // missing person is created as a placeholder (no password; only an invitation naming it,
+      // accepted with its token, claims the row).
+      // - Clients: kind client, a client membership, and (real email only) an invitation.
       // - Team: no login and no membership (team accounts come from company sign-up); the row
       //   only keeps authorship and assignments.
       let pmap = #{};
@@ -91,10 +92,18 @@ body: |
         let email = p.email;
         if email == () || email == "" { email = `basecamp-${p.id}@placeholder.invalid`; }
         email = email.to_lower();
+        // By Basecamp id first. By email only when that person is already in this project: sign-up
+        // emails aren't verified, so an email match elsewhere would credit a stranger.
         let found = table("person").where("basecamp_id", p.id).first();
         if found == () {
-          found = table("person").where("email", email).first();
-          if found != () && found.basecamp_id == () { table("person").patch(found.id, #{ basecamp_id: p.id }); }
+          let by_email = table("person").where("email", email).first();
+          if by_email != () && table("membership").where("project", pid).where("person", by_email.id).count() > 0 {
+            found = by_email;
+            if found.basecamp_id == () { table("person").patch(found.id, #{ basecamp_id: p.id }); }
+          } else if by_email != () {
+            // The email belongs to someone outside the project: the placeholder can't share it.
+            email = `basecamp-${p.id}@placeholder.invalid`;
+          }
         }
         let person_id = ();
         let placeholder = false;
@@ -110,9 +119,12 @@ body: |
           if table("membership").where("project", pid).where("person", person_id).count() == 0 {
             table("membership").insert(#{ project: pid, person: person_id, role: "client", created_at: now() });
           }
-          if placeholder && table("invitation").where("project", pid).where("email", email).where("accepted_at", "is", null()).count() == 0 {
+          // The invitation names the placeholder: only its token hands the rows over. A synthetic
+          // address gets none (it reaches nobody); a member invites a real one for them later.
+          let real = !email.ends_with("@placeholder.invalid");
+          if placeholder && real && table("invitation").where("project", pid).where("email", email).where("accepted_at", "is", null()).count() == 0 {
             table("invitation").insert(#{ project: pid, email: email, role: "client", token: random_string(24),
-              invited_by: me, created_at: now() });
+              invited_by: me, person: person_id, created_at: now() });
           }
         }
         pmap[`${p.id}`] = person_id;
