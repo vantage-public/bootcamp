@@ -8,7 +8,7 @@ import { ChevronDown, ChevronRight, Eye, GripVertical, MoreHorizontal } from "lu
 import type { Todolists, Todos } from "@/vantage.gen";
 import type { PersonLite } from "@/lib/people";
 import { useDb } from "@/lib/db";
-import { useSession } from "@/lib/session";
+import { useProject } from "@/lib/project";
 import { errorText } from "@/lib/actions";
 import { paths } from "@/lib/paths";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,7 @@ interface Props {
 
 /** One to-do list: pie, name, description, open to-dos, "N completed", "Add a to-do". */
 export const TodoListBlock = observer(function TodoListBlock({ list, projectId, open, assignees, linkTitle, listHandle, sortable, completedOpen, filtering }: Props) {
-  const { isClient } = useSession();
+  const { isClient } = useProject();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);

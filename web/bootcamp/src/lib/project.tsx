@@ -10,6 +10,14 @@ export interface ProjectContextValue {
   project: Projects | undefined;
   /** The signed-in person's role in it. */
   role: "owner" | "member" | "client" | null;
+  /**
+   * A client of this project: hide team-only tools and controls. Use this inside a project, not
+   * useSession().isClient (person.kind): one person can be on the team of one project and a
+   * client of another.
+   */
+  isClient: boolean;
+  /** An owner or member: may create, invite, move from Basecamp. */
+  isTeam: boolean;
 }
 
 export const ProjectContext = createContext<ProjectContextValue | null>(null);

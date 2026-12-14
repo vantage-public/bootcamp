@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
+import { Loading } from "@/components/EmptyState";
 import { useSession } from "@/lib/session";
 import { paths } from "@/lib/paths";
 import { TopBar } from "./TopBar";
@@ -15,7 +17,10 @@ export function AppShell() {
       <TopBar />
       <ConnectionBanner />
       <main className="pt-2">
-        <Outlet />
+        {/* Screens load on first visit; the bars stay while one does. */}
+        <Suspense fallback={<Loading className="pt-20" />}>
+          <Outlet />
+        </Suspense>
       </main>
       <BottomBar />
     </div>

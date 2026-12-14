@@ -28,6 +28,37 @@ export interface ActionResults {
   create_project: { project: string };
   add_todo: { todo: string };
   add_comment: { comment: string };
+  basecamp_projects: { projects: BasecampProject[] };
+  link_basecamp_project: { project: string; basecamp_id?: number; name?: string };
+  basecamp_items: { basecamp_project: number | null; items: BasecampItem[] };
+  move_from_basecamp: { moved: boolean; trashed: boolean; item: string; files: number; warning?: string };
+}
+
+/** One project in the Basecamp account (basecamp_projects). */
+export interface BasecampProject {
+  id: number;
+  name: string;
+  description: string | null;
+  status: string | null;
+  url: string | null;
+  /** The Bootcamp project already linked to it, if any (only ones you can see are named). */
+  linked_project: string | null;
+  linked_project_name: string | null;
+}
+
+/** One Basecamp item still to move (basecamp_items). `copied`: in Bootcamp, trash pending. */
+export interface BasecampItem {
+  id: number;
+  tool: string;
+  title: string | null;
+  parent_id: number | null;
+  parent_title: string | null;
+  creator_name: string | null;
+  created_at: string | null;
+  completed: boolean | null;
+  comments_count: number | null;
+  url: string | null;
+  copied: boolean | null;
 }
 
 type ActionName = keyof ProjectActions & string;

@@ -43,7 +43,7 @@ export function AvatarStack({ people, max = 8, size = "md", className }: { peopl
   const shown = list.slice(0, max);
   const more = list.length - shown.length;
   return (
-    <div className={cn("flex items-center -space-x-1.5", className)}>
+    <div className={cn("flex items-center", size === "md" || size === "lg" ? "-space-x-1" : "-space-x-0.5", className)}>
       {shown.map((p) => (
         <Avatar key={p.id || p.name} person={p} size={size} />
       ))}

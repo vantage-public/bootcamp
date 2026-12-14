@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Todolists } from "@/vantage.gen";
 import { useDb } from "@/lib/db";
-import { useSession } from "@/lib/session";
+import { useProject } from "@/lib/project";
 import { outcome, type ActionOutcome } from "@/lib/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { isBlankHtml } from "@/lib/utils";
  */
 export function ListForm({ projectId, list, position, onDone }: { projectId: string; list?: Todolists; position?: number; onDone(): void }) {
   const db = useDb();
-  const { isClient } = useSession();
+  const { isClient } = useProject();
   const [name, setName] = useState(list?.name ?? "");
   const [description, setDescription] = useState(list?.description ?? "");
   const [clientVisible, setClientVisible] = useState(list?.client_visible ?? false);

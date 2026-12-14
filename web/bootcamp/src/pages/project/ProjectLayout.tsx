@@ -23,9 +23,17 @@ export const ProjectLayout = observer(function ProjectLayout() {
   const { isClient } = useSession();
   const ref = useMemo(() => db.projects.ref(projectId), [db, projectId]);
   const { value: project, status } = useRecord(ref);
-  const mine = useCollection(db.memberships.where({ project: projectId, person: me.id }));
-  const role = (mine.items[0]?.role ?? (isClient ? "client" : null)) as ProjectContextValue["role"];
-  const ctx = useMemo<ProjectContextValue>(() => ({ projectId, project, role }), [projectId, project, role]);
+  // The project's memberships, described exactly as useProjectMembers() does, so the project
+  // page's avatars share this one query. The role in this project decides what shows (Dan is on
+  // the team of one project and a client of another); person.kind is only the fallback.
+  const members = useCollection(db.memberships.where({ project: projectId }).sort("created_at", "asc"));
+  const mine = members.items.find((m) => m.person.id === me.id);
+  const role = (mine?.role ?? (isClient ? "client" : null)) as ProjectContextValue["role"];
+  const roleLoading = members.loadState === "loading" && members.items.length === 0;
+  const ctx = useMemo<ProjectContextValue>(
+    () => ({ projectId, project, role, isClient: role === "client", isTeam: role === "owner" || role === "member" }),
+    [projectId, project, role],
+  );
 
   if (status === "missing" || status === "error") {
     return (
@@ -36,13 +44,13 @@ export const ProjectLayout = observer(function ProjectLayout() {
       </PageCard>
     );
   }
-  if (!project) return <Loading className="pt-20" />;
+  if (!project || roleLoading) return <Loading className="pt-20" />;
 
   return (
     <ProjectContext.Provider value={ctx}>
       <Routes>
         <Route index element={<ProjectPage />} />
-        {toolsFor(isClient).map((t) => (
+        {toolsFor(role === "client").map((t) => (
           <Route key={t.key} path={`${t.key}/*`} element={<t.Routes />} />
         ))}
         <Route path="*" element={<Navigate to={paths.project(projectId)} replace />} />

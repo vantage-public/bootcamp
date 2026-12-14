@@ -33,6 +33,10 @@ export const Home = observer(function Home() {
   const pinned = projects.items.filter((p) => stars.has(p.id));
   const rest = projects.items.filter((p) => !stars.has(p.id));
   const firstName = me.name.split(/\s+/)[0];
+  // "Client" follows the role per project: someone on the team of any project (Dan) may start
+  // projects; person.kind decides only when there are no memberships yet.
+  const myRoles = memberships.items.filter((m) => m.person.id === me.id).map((m) => m.role);
+  const clientOnly = myRoles.length > 0 ? myRoles.every((r) => r === "client") : isClient;
 
   return (
     <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 px-4 lg:grid-cols-[1fr_minmax(0,34rem)_1fr]">
@@ -40,7 +44,7 @@ export const Home = observer(function Home() {
         <h1 className="text-lg font-bold">
           {greeting()}, {firstName}
         </h1>
-        {!isClient && <NewProjectDialog />}
+        {!clientOnly && <NewProjectDialog />}
       </aside>
 
       <section className="min-h-[calc(100vh-8.5rem)] rounded-lg bg-sheet/70 p-4">
@@ -49,7 +53,7 @@ export const Home = observer(function Home() {
           <Loading />
         ) : projects.items.length === 0 ? (
           <EmptyState icon={FolderOpen} title="No projects yet">
-            {isClient ? "When someone invites you to a project, it shows up here." : "Start one with New project, or ask a teammate to invite you."}
+            {clientOnly ? "When someone invites you to a project, it shows up here." : "Start one with New project, or ask a teammate to invite you."}
           </EmptyState>
         ) : (
           <div className="flex flex-col gap-3">
