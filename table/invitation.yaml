@@ -19,6 +19,26 @@ columns:
   person.name: { type: string, label: For }
   created_at: { type: timestamp, time_precision: minutes, label: Sent }
   accepted_at: { type: timestamp, time_precision: minutes, label: Accepted }
+invariants:
+  # Invitations are withdrawn only through revoke_invitation, which lets their inviter or a
+  # project owner (never a client) delete one. A direct delete is refused for everyone. Nobody
+  # changes whom an invitation is for, its project, role or link directly either (a re-pointed
+  # invitation would hand a placeholder's history to whoever holds its link); accepting it
+  # (accepted_at) and the hand-over (invited_by) still write.
+  id:
+    script: |
+      table.before_delete(|id| throw "Withdraw an invitation with \"Withdraw invitation\" (its sender or a project owner)");
+      table.before_update(|record, stored| {
+        if `${record.person}` != `${stored.person}` || `${record.project}` != `${stored.project}`
+          || record.email != stored.email || record.role != stored.role || record.token != stored.token {
+          throw "An invitation can't be changed; withdraw it and invite again";
+        }
+      });
+    exceptions:
+      - { type: action, name: revoke_invitation }
+      # invite_person names a placeholder on an open invitation made for the placeholder's own
+      # address and naming nobody yet (owners only).
+      - { type: action, name: invite_person }
 hook:
   normalise: |
     if op == "insert" {

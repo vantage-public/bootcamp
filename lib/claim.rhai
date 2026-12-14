@@ -6,8 +6,11 @@
 //
 // Scoped to the invitation's project on purpose: a placeholder can sit in several projects (one
 // Basecamp person moved into two), and a token for one project must not hand over another
-// project's membership. When nothing else names the placeholder it is deleted, and the answer
-// carries its Basecamp id for the caller to put on the account (so later moves match it).
+// project's membership. The Basecamp id moves to the account (so later moves match it) only
+// when the placeholder has no rows, memberships or invitations outside this project; then the
+// placeholder is deleted. Otherwise it stays, with its Basecamp id, for those other projects.
+//
+// named_in_project() is invite_person's check that a placeholder belongs to the project at all.
 //
 // lib helpers get no table() of their own, so the caller passes `tables`: a map of every key in
 // tables_needed() to table(key). Each query starts from a fresh local copy of its handle.
@@ -31,8 +34,45 @@ fn links() {
   // (Stars and bookmarks are private and a placeholder never signed in, so it has none.)
 }
 
+// Does any row of project `pid` name person `from` (a membership, authored, assigned, taking
+// part), or did they create the project?
+fn named_in_project(tables, from, pid) {
+  let pq = tables["project"];
+  let p = pq.get(pid);
+  if p != () && `${p.created_by}` == `${from}` { return true; }
+  for l in links() {
+    let q = tables[l[0]];
+    if q.where("project", pid).where(l[1], from).count() > 0 { return true; }
+  }
+  false
+}
+
+// How many rows outside project `pid` name person `from` (its own project rows aside):
+// memberships, authored, assigned or taking-part rows, created projects, and invitations that
+// name it.
+fn named_outside(tables, from, pid) {
+  let pq = tables["project"];
+  let n = pq.where("created_by", from).count();
+  let pg = tables["project"];
+  let p = pg.get(pid);
+  if p != () && `${p.created_by}` == `${from}` { n -= 1; }
+  let ls = links();
+  ls.push(["invitation", "person"]);
+  for l in ls {
+    if n == 0 {
+      let all = tables[l[0]];
+      let here = tables[l[0]];
+      n += all.where(l[1], from).count() - here.where("project", pid).where(l[1], from).count();
+    }
+  }
+  n
+}
+
 fn hand_over(tables, ph, to, pid) {
   let from = ph.id;
+  // Decided before anything moves: a placeholder still named by another project keeps its
+  // Basecamp id (and stays), so this project's invitation can't take that history's identity.
+  let outside = named_outside(tables, from, pid);
   // Link tables with a pair key: when the account is already on the parent, the placeholder's
   // row is dropped instead of moved.
   let pairs = #{ todo_assignee: "todo", card_assignee: "card", event_participant: "event" };
@@ -65,16 +105,8 @@ fn hand_over(tables, ph, to, pid) {
       }
     }
   }
-  // Still named anywhere else (another project's rows)? Then it stays for those projects.
-  let pq = tables["project"];
-  let left = pq.where("created_by", from).count();
-  for l in links() {
-    if left == 0 {
-      let q = tables[l[0]];
-      left += q.where(l[1], from).count();
-    }
-  }
-  if left > 0 { return #{ deleted: false, basecamp_id: () }; }
+  // Still named by another project? Then it stays for that project, Basecamp id and all.
+  if outside > 0 { return #{ deleted: false, basecamp_id: () }; }
   let people = tables["person"];
   people.delete(from);
   #{ deleted: true, basecamp_id: ph.basecamp_id }

@@ -28,6 +28,11 @@ invariants:
       # create_project writes the new project's membership, columns, folder and activity before
       # the caller's membership is visible to the rule. It writes only rows of the new project.
       - { type: action, name: create_project }
+      # invite_person and revoke_invitation check the caller's own membership role in the named
+      # project before anything else, and touch only that project's rows. (Lifted so scenario
+      # tests, which can't run this SurrealDB subquery, prove their owner/member/client checks.)
+      - { type: action, name: invite_person }
+      - { type: action, name: revoke_invitation }
   # A row hidden from clients is seen (and written) only by the project's team: people whose
   # membership in the row's project is owner or member. Keyed on the membership role, not on
   # the person's kind, so one person can be on the team of one project and a client of another.

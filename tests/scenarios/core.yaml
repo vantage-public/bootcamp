@@ -120,6 +120,46 @@ scenarios:
           - bakery_members.count() == 3
           - bakery_members.where("person", "person:clara").count() == 1
           - bakery_invites.first().accepted_at != ()
+        what_if: [team-member-accepts-a-placeholder-invitation, inviter-accepts-a-placeholder-invitation, placeholder-with-history-elsewhere]
+
+  team-member-accepts-a-placeholder-invitation:
+    steps:
+      - step: A member of the project can't accept an invitation that hands a placeholder over
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-link-0001", invited_by: "person:ada" });
+        do: { action: accept_invitation, args: { token: "pat-link-0001" } }
+        fails: "made for someone else"
+
+  inviter-accepts-a-placeholder-invitation:
+    steps:
+      - step: Whoever sent an invitation that hands a placeholder over can't accept it themselves
+        as: { app: bootcamp, person: "person:dora", name: "Dora Vale", kind: "member" }
+        before: |
+          set("account", "person:dora", #{ name: "Dora Vale", email: "dora@bootcamp.test", kind: "member" });
+          set("person", "person:dora", #{ name: "Dora Vale", email: "dora@bootcamp.test", kind: "member" });
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-link-0001", invited_by: "person:dora" });
+        do: { action: accept_invitation, args: { token: "pat-link-0001" } }
+        fails: "made for someone else"
+
+  placeholder-with-history-elsewhere:
+    steps:
+      - step: A placeholder also named by another project keeps its Basecamp id and its rows there
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          set("membership", "membership:pat_other", #{ project: "project:other", person: "person:pat", role: "client" });
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-link-0001" });
+        do: { action: accept_invitation, args: { token: "pat-link-0001" } }
+        assert:
+          - table("comment").get("comment:pat1").author == "person:clara"
+          - table("person").get("person:pat").basecamp_id == 53700070
+          - table("person").get("person:clara").basecamp_id == ()
+          - table("membership").get("membership:pat_other").person == "person:pat"
 
   invite-a-synthetic-address:
     steps:
@@ -132,10 +172,111 @@ scenarios:
       - step: A real address invited for a placeholder without one names that placeholder
         before: |
           set("person", "person:quinn", #{ name: "Quinn", email: "basecamp-53700071@placeholder.invalid", kind: "client", placeholder: true });
+          set("membership", "membership:quinn", #{ project: "project:bakery", person: "person:quinn", role: "client" });
         do: { action: invite_person, args: { project: $bakery, email: "quinn@client.test", role: client, placeholder: "person:quinn" } }
         assert:
           - result.result == "invited"
           - table("invitation").where("email", "quinn@client.test").first().person == "person:quinn"
+        what_if: [invite-for-a-placeholder-of-another-project, re-point-an-open-invitation]
+
+  invite-for-a-placeholder-of-another-project:
+    steps:
+      - step: A placeholder that nothing in this project names can't be invited for
+        before: |
+          set("person", "person:quinn", #{ name: "Quinn", email: "basecamp-53700071@placeholder.invalid", kind: "client", placeholder: true });
+          set("membership", "membership:quinn", #{ project: "project:other", person: "person:quinn", role: "client" });
+        do: { action: invite_person, args: { project: $bakery, email: "quinn@client.test", role: client, placeholder: "person:quinn" } }
+        fails: "no history in this project"
+
+  re-point-an-open-invitation:
+    steps:
+      - step: Someone else's open invitation is never re-pointed at a placeholder
+        before: |
+          set("person", "person:quinn", #{ name: "Quinn", email: "basecamp-53700071@placeholder.invalid", kind: "client", placeholder: true });
+          set("membership", "membership:quinn", #{ project: "project:bakery", person: "person:quinn", role: "client" });
+          set("invitation", "invitation:eve", #{ project: "project:bakery", email: "eve@example.test", role: "member", token: "eve-link-0001", invited_by: "person:ben" });
+        do: { action: invite_person, args: { project: $bakery, email: "eve@example.test", role: client, placeholder: "person:quinn" } }
+        fails: "already has an open invitation"
+
+  # Only owners hand placeholders over or make owners; members invite plain members and clients.
+  member-invites:
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      # (A member's new invitation writes an activity line, under the client_visible rule's
+      # SurrealDB subquery, which scenario tests can't run; so the root step invites someone
+      # already in the project, and inviting as a member is checked live.)
+      - step: A member invites someone already in the project
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+        do: { action: invite_person, args: { project: $bakery, email: "ada@bootcamp.test", role: member } }
+        assert:
+          - result.result == "already_member"
+        what_if: [member-names-a-placeholder, member-invites-by-a-placeholder-email, member-invites-an-owner,
+          member-withdraws-own-invitation, member-withdraws-someone-elses-invitation, client-withdraws-an-invitation]
+
+  member-names-a-placeholder:
+    steps:
+      - step: A member can't invite someone for a placeholder
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("person", "person:pat", #{ name: "Pat Client", email: "pat@client.test", kind: "client", placeholder: true });
+          set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
+        do: { action: invite_person, args: { project: $bakery, email: "mallory@example.test", role: client, placeholder: "person:pat" } }
+        fails: "Only the project's owners"
+
+  member-invites-by-a-placeholder-email:
+    steps:
+      - step: A member can't invite a placeholder's address either
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("person", "person:pat", #{ name: "Pat Client", email: "pat@client.test", kind: "client", placeholder: true });
+          set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
+        do: { action: invite_person, args: { project: $bakery, email: "pat@client.test", role: client } }
+        fails: "ask a project owner"
+
+  member-invites-an-owner:
+    steps:
+      - step: A member can't invite an owner
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+        do: { action: invite_person, args: { project: $bakery, email: "boss@example.test", role: owner } }
+        fails: "Only the project's owners can invite another owner"
+
+  member-withdraws-own-invitation:
+    steps:
+      - step: A member withdraws the invitation they sent
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("invitation", "invitation:zoe", #{ project: "project:bakery", email: "zoe2@client.test", role: "client", token: "zoe-link-0002", invited_by: "person:ben" });
+        do: { action: revoke_invitation, args: { invitation: "invitation:zoe" } }
+        assert:
+          - result.deleted == true
+          - table("invitation").get("invitation:zoe") == ()
+
+  member-withdraws-someone-elses-invitation:
+    steps:
+      - step: A member can't withdraw an invitation someone else sent
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("invitation", "invitation:eve", #{ project: "project:bakery", email: "eve@example.test", role: "member", token: "eve-link-0001", invited_by: "person:ada" });
+        do: { action: revoke_invitation, args: { invitation: "invitation:eve" } }
+        fails: "Only its sender or a project owner"
+
+  client-withdraws-an-invitation:
+    steps:
+      - step: A client can't withdraw an invitation
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          set("invitation", "invitation:eve", #{ project: "project:bakery", email: "eve@example.test", role: "member", token: "eve-link-0001", invited_by: "person:ada" });
+        do: { action: revoke_invitation, args: { invitation: "invitation:eve" } }
+        fails: "Only its sender or a project owner"
 
   create-a-project:
     session: desktop
