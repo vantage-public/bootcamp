@@ -1,0 +1,389 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# "Move from Basecamp": copies one item of a linked project's Basecamp twin into the project,
+# then puts the Basecamp item in Basecamp's trash. One action for every tool (`tool` names
+# which): todolist (with all its to-dos), todo, message, event, card, doc, upload, folder (with
+# its docs, files and sub-folders) and chat_line. `id` is the Basecamp id, as the
+# `basecamp_items` list gives it.
+#
+# - The team only (members and owners); clients never.
+# - Safe to run again: every copied row keeps its `basecamp_id` (UNIQUE in the schema). When
+#   the item is already in Bootcamp the copy is skipped and only the trash is retried.
+# - People are matched by Basecamp person id, then by email (no email in Basecamp:
+#   basecamp-<id>@placeholder.invalid). A missing one becomes a placeholder row with no
+#   password, which sign_up with that email claims. Clients also get a client membership and
+#   an invitation; team people get no membership and no login (team accounts come from
+#   company sign-up). Bots are skipped: their items are credited to the mover.
+# - Authors and dates stay Basecamp's. One activity line says who moved it.
+# - A file's bytes are downloaded after the rows commit; a run that fails there leaves a
+#   one-byte placeholder, and the next run downloads again before trashing.
+# - Chat lines are copied but stay in Basecamp: Basecamp answers 403 to trashing them.
+# - Called from MCP or the desktop, a run can be cancelled (vantage:dialog-cancelled) when
+#   another project file reloads mid-run; run it again, it picks up where it stopped.
+kind: script
+label: Move from Basecamp
+params:
+  project: { type: string }
+  tool: { type: string }
+  id: { type: int }
+returns:
+  moved: { type: bool }
+  trashed: { type: bool }
+  item: { type: string }
+  files: { type: int, required: false }
+  warning: { type: string, required: false }
+state:
+  status: { type: string }
+body: |
+  let tools = #{ todolist: "todolist", todo: "todo", message: "message", event: "event", card: "card",
+    doc: "doc", upload: "upload", folder: "folder", chat_line: "chat_line" };
+  if !(args.tool in tools) { fail("Pick what to move: todolist, todo, message, event, card, doc, upload, folder or chat_line"); }
+  let project = table("project").get(args.project);
+  if project == () { fail("No such project"); }
+  if project.basecamp_id == () { fail("Link this project to its Basecamp project first"); }
+  let me = ();
+  if !session.is_desktop() {
+    me = session.person;
+    let mine = table("membership").where("project", args.project).where("person", me).first();
+    if mine == () || mine.role == "client" { fail("Only the project's team can move items from Basecamp"); }
+  }
+  let pid = `${project.id}`;
+  if !pid.contains(":") { pid = `project:${pid}`; }
+  let bp = project.basecamp_id;
+  let tool = args.tool;
+  let bid = args.id;
+  let tname = tools[tool];
+
+  // Already copied (an earlier run that didn't reach the trash): repair missing file bytes,
+  // then only trash.
+  let existing = table(tname).where("project", pid).where("basecamp_id", bid).first();
+  let files = [];
+  let item = ();
+  let moved = false;
+  if existing != () {
+    item = `${existing.id}`;
+    if tool == "upload" {
+      let h = table("upload").action("head", #{ id: existing.id, column: "file" });
+      if h == () || h.size != existing.size {
+        let f = actions.bc_fetch(#{ project_id: bp, tool: tool, id: bid });
+        files.push(#{ id: existing.id, url: f.data.download_url });
+      }
+    }
+  } else {
+    state.status = "Reading from Basecamp";
+    let fetched = actions.bc_fetch(#{ project_id: bp, tool: tool, id: bid });
+    let d = fetched.data;
+    let people = fetched.people;
+    state.status = "Copying";
+
+    // atomic: the item, its children (steps, assignees, comments, boosts), the people and
+    // memberships it needs and the activity line land together; a half copy would be skipped
+    // by the next run (its basecamp_id is taken) and stay incomplete.
+    let result = atomic {
+      // People (bots never reach here: bc_cmd.py leaves them out). Matched by Basecamp id, then
+      // email; no email gets basecamp-<id>@placeholder.invalid. A missing person is created as a
+      // placeholder (no password; sign_up with that email claims the row).
+      // - Clients: kind client, a client membership, and an invitation so they can sign up.
+      // - Team: no login and no membership (team accounts come from company sign-up); the row
+      //   only keeps authorship and assignments.
+      let pmap = #{};
+      for p in people {
+        let client = p.client == true;
+        let email = p.email;
+        if email == () || email == "" { email = `basecamp-${p.id}@placeholder.invalid`; }
+        email = email.to_lower();
+        let found = table("person").where("basecamp_id", p.id).first();
+        if found == () {
+          found = table("person").where("email", email).first();
+          if found != () && found.basecamp_id == () { table("person").patch(found.id, #{ basecamp_id: p.id }); }
+        }
+        let person_id = ();
+        let placeholder = false;
+        if found == () {
+          person_id = table("person").insert(#{ name: p.name ?? "Basecamp person", email: email,
+            kind: if client { "client" } else { "member" }, basecamp_id: p.id, placeholder: true, created_at: now() });
+          placeholder = true;
+        } else {
+          person_id = found.id;
+          placeholder = found.placeholder == true;
+        }
+        if client {
+          if table("membership").where("project", pid).where("person", person_id).count() == 0 {
+            table("membership").insert(#{ project: pid, person: person_id, role: "client", created_at: now() });
+          }
+          if placeholder && table("invitation").where("project", pid).where("email", email).where("accepted_at", "is", null()).count() == 0 {
+            table("invitation").insert(#{ project: pid, email: email, role: "client", token: random_string(24),
+              invited_by: me, created_at: now() });
+          }
+        }
+        pmap[`${p.id}`] = person_id;
+      }
+      // Authors fall back to the mover (a bot's items, say); assignees and participants don't.
+      let only = |x| if x == () { () } else { pmap[`${x.id}`] };
+      let who = |x| { let w = if x == () { () } else { pmap[`${x.id}`] }; if w == () { me } else { w } };
+      let bot = |x| x != () && x.kind != () && (x.kind.to_lower().contains("integration") || x.kind.to_lower().contains("bot"));
+      let dt = |x| if x == () || x == "" { () } else { date(x) };
+      let sane = |x| if x == () { () } else { html::sanitize(x) };
+      // Ids as the store gives them: insert() answers a bare key, a read "table:key"; both link.
+      let rid = |t, x| x;
+
+      // Comments (with their boosts) and boosts of one item.
+      let talk = |kind, item_id, rec| {
+        for c in rec.comments ?? [] {
+          if table("comment").where("basecamp_id", c.id).count() > 0 { continue; }
+          let row = #{ author: who.call(c.creator), body: sane.call(c.content) ?? "", created_at: dt.call(c.created_at), basecamp_id: c.id };
+          row[kind] = item_id;
+          let cid = rid.call("comment", table("comment").insert(row));
+          for b in c.boosts ?? [] {
+            if table("boost").where("basecamp_id", b.id).count() > 0 { continue; }
+            table("boost").insert(#{ comment: cid, author: who.call(b.booster), content: b.content ?? "", created_at: dt.call(b.created_at), basecamp_id: b.id });
+          }
+        }
+        for b in rec.boosts ?? [] {
+          if table("boost").where("basecamp_id", b.id).count() > 0 { continue; }
+          let row = #{ author: who.call(b.booster), content: b.content ?? "", created_at: dt.call(b.created_at), basecamp_id: b.id };
+          row[kind] = item_id;
+          table("boost").insert(row);
+        }
+      };
+
+      let ensure_list = |l| {
+        let found = table("todolist").where("basecamp_id", l.id).first();
+        if found != () { return `${found.id}`; }
+        rid.call("todolist", table("todolist").insert(#{ project: pid, name: l.title ?? "To-dos", description: sane.call(l.description),
+          position: l.position ?? 0, client_visible: l.visible_to_clients == true, created_by: who.call(l.creator),
+          created_at: dt.call(l.created_at), basecamp_id: l.id }))
+      };
+
+      let add_todo = |list_id, t| {
+        let found = table("todo").where("basecamp_id", t.id).first();
+        if found != () { return `${found.id}`; }
+        let tid = rid.call("todo", table("todo").insert(#{ project: pid, todolist: list_id, title: t.title ?? "To-do",
+          notes: sane.call(t.notes), due_on: dt.call(t.due_on), completed: t.completed == true,
+          completed_at: dt.call(t.completed_at), completed_by: who.call(t.completed_by), position: t.position ?? 0,
+          created_by: who.call(t.creator), created_at: dt.call(t.created_at), basecamp_id: t.id }));
+        for a in t.assignees ?? [] {
+          let pa = only.call(a);
+          if pa != () { table("todo_assignee").insert(#{ project: pid, todo: tid, person: pa }); }
+        }
+        for s in t.steps ?? [] {
+          let first = if (s.assignees ?? []).len() > 0 { only.call(s.assignees[0]) } else { () };
+          table("todo_step").insert(#{ project: pid, todo: tid, title: s.title ?? "", assignee: first, due_on: dt.call(s.due_on),
+            done: s.completed == true, position: s.position ?? 0, basecamp_id: s.id });
+        }
+        talk.call("todo", tid, t);
+        tid
+      };
+
+      // The folders from the root down to the item's own; the root is the project's own root.
+      let ensure_folders = |path| {
+        let root = table("folder").where("project", pid).where("parent", "is", null()).first();
+        let parent = if root == () {
+          rid.call("folder", table("folder").insert(#{ project: pid, title: "Docs & Files", position: 0, client_visible: true, created_by: me, created_at: now() }))
+        } else { `${root.id}` };
+        for f in path {
+          let found = table("folder").where("basecamp_id", f.id).first();
+          if found != () { parent = `${found.id}`; continue; }
+          parent = rid.call("folder", table("folder").insert(#{ project: pid, parent: parent, title: f.title ?? "Folder",
+            position: f.position ?? 0, client_visible: f.visible_to_clients == true, created_by: who.call(f.creator),
+            created_at: dt.call(f.created_at), basecamp_id: f.id }));
+        }
+        parent
+      };
+
+      let add_doc = |folder_id, x| {
+        let found = table("doc").where("basecamp_id", x.id).first();
+        if found != () { return `${found.id}`; }
+        let id = rid.call("doc", table("doc").insert(#{ project: pid, folder: folder_id, title: x.title ?? "Doc", body: sane.call(x.body),
+          position: x.position ?? 0, client_visible: x.visible_to_clients == true, author: who.call(x.creator),
+          created_at: dt.call(x.created_at), updated_at: dt.call(x.updated_at), basecamp_id: x.id }));
+        talk.call("doc", id, x);
+        id
+      };
+
+      // An upload's bytes come after the commit: a one-byte placeholder until then.
+      let add_upload = |folder_id, x| {
+        let found = table("upload").where("basecamp_id", x.id).first();
+        if found != () { return #{ id: `${found.id}`, url: () }; }
+        let id = rid.call("upload", table("upload").insert(#{ project: pid, folder: folder_id, filename: x.filename ?? "file",
+          description: x.description, content_type: x.content_type, size: x.byte_size ?? 0, file: blob(1),
+          position: x.position ?? 0, client_visible: x.visible_to_clients == true, uploaded_by: who.call(x.creator),
+          created_at: dt.call(x.created_at), basecamp_id: x.id }));
+        talk.call("upload", id, x);
+        #{ id: id, url: x.download_url }
+      };
+
+      let item_id = ();
+      let title = "";
+      let kind = tool;
+      let link = tool;
+      let visible = false;
+      let dl = [];
+      if tool == "todolist" {
+        item_id = ensure_list.call(d);
+        for t in d.todos ?? [] { add_todo.call(item_id, t); }
+        title = d.title;
+        visible = d.visible_to_clients == true;
+      } else if tool == "todo" {
+        let list_id = if d.list != () { ensure_list.call(d.list) } else {
+          let any = table("todolist").where("project", pid).first();
+          if any == () { rid.call("todolist", table("todolist").insert(#{ project: pid, name: "To-dos", created_by: me })) } else { `${any.id}` }
+        };
+        item_id = add_todo.call(list_id, d);
+        title = d.title;
+        visible = d.list != () && d.list.visible_to_clients == true;
+      } else if tool == "message" {
+        let cat = ();
+        if d.category != () {
+          let found = table("message_category").where("basecamp_id", d.category.id).first();
+          if found == () { found = table("message_category").where("name", d.category.name).first(); }
+          cat = if found == () {
+            rid.call("message_category", table("message_category").insert(#{ name: d.category.name, emoji: d.category.icon ?? "", position: 50, basecamp_id: d.category.id }))
+          } else { `${found.id}` };
+        }
+        item_id = rid.call("message", table("message").insert(#{ project: pid, subject: d.subject ?? "Message", body: sane.call(d.body),
+          category: cat, author: who.call(d.creator), created_at: dt.call(d.created_at), client_visible: d.visible_to_clients == true,
+          basecamp_id: d.id }));
+        talk.call("message", item_id, d);
+        title = d.subject;
+        visible = d.visible_to_clients == true;
+      } else if tool == "event" {
+        // An all-day entry's end is the last day it covers; timed entries carry UTC instants.
+        item_id = rid.call("event", table("event").insert(#{ project: pid, title: d.title ?? "Event", starts_at: dt.call(d.starts_at),
+          ends_at: dt.call(d.ends_at), all_day: d.all_day == true, notes: sane.call(d.notes), client_visible: d.visible_to_clients == true,
+          created_by: who.call(d.creator), created_at: dt.call(d.created_at), basecamp_id: d.id }));
+        for a in d.participants ?? [] {
+          let pa = only.call(a);
+          if pa != () { table("event_participant").insert(#{ project: pid, event: item_id, person: pa }); }
+        }
+        talk.call("event", item_id, d);
+        title = d.title;
+        visible = d.visible_to_clients == true;
+      } else if tool == "card" {
+        let colours = #{ white: "#ffffff", red: "#c0504d", orange: "#f79646", yellow: "#f2c314", green: "#9bbb59",
+          blue: "#4f81bd", aqua: "#4bacc6", purple: "#8064a2", pink: "#e36c9c", brown: "#a5714e", gray: "#a5a5a5", grey: "#a5a5a5" };
+        let col = d.column;
+        let col_id = ();
+        if col != () {
+          let found = table("card_column").where("basecamp_id", col.id).first();
+          if found == () && col.kind != "column" {
+            // Triage, Not now and Done: the project's own column of that kind.
+            found = table("card_column").where("project", pid).where("kind", col.kind).first();
+            if found != () && found.basecamp_id == () { table("card_column").patch(found.id, #{ basecamp_id: col.id }); }
+          }
+          if found == () { found = table("card_column").where("project", pid).where("name", col.title).first(); }
+          col_id = if found == () {
+            rid.call("card_column", table("card_column").insert(#{ project: pid, name: col.title ?? "Column",
+              color: if col.color == () { () } else { colours[col.color] ?? () }, position: col.position ?? 1, kind: col.kind, basecamp_id: col.id }))
+          } else { `${found.id}` };
+        } else {
+          let any = table("card_column").where("project", pid).where("kind", "triage").first();
+          if any == () { fail("This project has no card table column to put the card in"); }
+          col_id = `${any.id}`;
+        }
+        item_id = rid.call("card", table("card").insert(#{ project: pid, card_column: col_id, title: d.title ?? "Card", notes: sane.call(d.notes),
+          due_on: dt.call(d.due_on), position: d.position ?? 0, on_hold: d.on_hold == true, created_by: who.call(d.creator),
+          created_at: dt.call(d.created_at), basecamp_id: d.id }));
+        for a in d.assignees ?? [] {
+          let pa = only.call(a);
+          if pa != () { table("card_assignee").insert(#{ project: pid, card: item_id, person: pa }); }
+        }
+        for s in d.steps ?? [] {
+          let first = if (s.assignees ?? []).len() > 0 { only.call(s.assignees[0]) } else { () };
+          table("card_step").insert(#{ project: pid, card: item_id, title: s.title ?? "", assignee: first, due_on: dt.call(s.due_on),
+            done: s.completed == true, position: s.position ?? 0, basecamp_id: s.id });
+        }
+        talk.call("card", item_id, d);
+        title = d.title;
+      } else if tool == "doc" {
+        item_id = add_doc.call(ensure_folders.call(d.folders ?? []), d);
+        title = d.title;
+        visible = d.visible_to_clients == true;
+      } else if tool == "upload" {
+        let u = add_upload.call(ensure_folders.call(d.folders ?? []), d);
+        item_id = u.id;
+        if u.url != () { dl.push(u); }
+        title = d.filename;
+        visible = d.visible_to_clients == true;
+      } else if tool == "folder" {
+        // The folder, then its docs, files and sub-folders, depth first.
+        let top = ensure_folders.call((d.folders ?? []) + [d]);
+        item_id = top;
+        let stack = [#{ folder: top, data: d }];
+        while stack.len() > 0 {
+          let cur = stack.pop();
+          for x in cur.data.docs ?? [] { add_doc.call(cur.folder, x); }
+          for x in cur.data.uploads ?? [] {
+            let u = add_upload.call(cur.folder, x);
+            if u.url != () { dl.push(u); }
+          }
+          for s in cur.data.subfolders ?? [] {
+            let found = table("folder").where("basecamp_id", s.id).first();
+            let fid = if found != () { `${found.id}` } else {
+              rid.call("folder", table("folder").insert(#{ project: pid, parent: cur.folder, title: s.title ?? "Folder",
+                position: s.position ?? 0, client_visible: s.visible_to_clients == true, created_by: who.call(s.creator),
+                created_at: dt.call(s.created_at), basecamp_id: s.id }))
+            };
+            stack.push(#{ folder: fid, data: s });
+          }
+        }
+        title = d.title;
+        visible = d.visible_to_clients == true;
+      } else if tool == "chat_line" {
+        item_id = rid.call("chat_line", table("chat_line").insert(#{ project: pid, author: who.call(d.creator),
+          body: html::text(d.body ?? ""), created_at: dt.call(d.created_at), basecamp_id: d.id }));
+        for b in d.boosts ?? [] {
+          if table("boost").where("basecamp_id", b.id).count() > 0 { continue; }
+          table("boost").insert(#{ chat_line: item_id, author: who.call(b.booster), content: b.content ?? "", created_at: dt.call(b.created_at), basecamp_id: b.id });
+        }
+        title = html::text(d.body ?? "");
+        if title.len() > 80 { title = title.sub_string(0, 80) + "…"; }
+      }
+
+      let a = #{ project: pid, actor: me, verb: "moved", subject_kind: kind, at: now(), client_visible: visible,
+        summary: `Moved ${title} from Basecamp` };
+      // A bot's item is credited to the mover; its name stays in the summary.
+      if bot.call(d.creator) { a.summary += ` (added there by ${d.creator.name})`; }
+      if link != "chat_line" { a[link] = item_id; }
+      table("activity").insert(a);
+      #{ item: item_id, dl: dl }
+    };
+    item = `${result.item}`;
+    if !item.contains(":") { item = `${tname}:${item}`; }
+    files = result.dl;
+    moved = true;
+  };
+
+  // Files: the bytes over each placeholder (save_to_file gives a path in this run's temp dir).
+  let stored = 0;
+  let warning = ();
+  for f in files {
+    state.status = "Downloading files";
+    try {
+      let path = table("upload").action("save_to_file", #{ id: f.id, column: "file" });
+      actions.bc_download(#{ url: f.url, dest: path });
+      table("upload").action("put_file", #{ id: f.id, column: "file", path: path });
+      stored += 1;
+    } catch (e) {
+      warning = `A file didn't download (${e}); run the move again to retry`;
+    }
+  }
+
+  // Trash in Basecamp only when everything is in: a re-run finishes the job.
+  let trashed = false;
+  if tool == "chat_line" {
+    // Basecamp refuses to trash chat lines (403, even one's own); deleting is for good, so
+    // they stay in Basecamp. basecamp_items leaves copied lines out of the list.
+    state.status = "Copied; chat lines stay in Basecamp";
+  } else if warning == () {
+    state.status = "Sending the Basecamp item to the trash";
+    try {
+      actions.bc_trash(#{ project_id: bp, id: bid });
+      trashed = true;
+    } catch (e) {
+      warning = `Copied, but Basecamp didn't trash it (${e}); run the move again to retry`;
+    }
+  }
+  if tool != "chat_line" { state.status = if trashed { "Moved" } else { "Copied, not yet trashed" }; }
+  let out = #{ moved: moved, trashed: trashed, item: item, files: stored };
+  if warning != () { out.warning = warning; }
+  out

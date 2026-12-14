@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Reads one Basecamp item in full (the `bc_fetch` cmd table). Its own action so scenario tests
+# can stub it: they can't run the Basecamp script. Called by move_from_basecamp only.
+kind: script
+label: Read a Basecamp item
+params:
+  project_id: { type: int }
+  tool: { type: string }
+  id: { type: int }
+returns:
+  data: { type: object }
+  people: { type: array }
+body: |
+  let f = table("bc_fetch").where("project_id", args.project_id).where("tool", args.tool).where("id", args.id).first();
+  if f == () { fail("Basecamp has no such item"); }
+  #{ data: f.data, people: f.people ?? [] }

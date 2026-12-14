@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The linked twin's items of one tool that are still in Basecamp (active), so not moved yet:
+# a moved item goes to Basecamp's trash. Read as
+# table("bc_item").where("project_id", <basecamp project id>).where("tool", "todo").
+# Tools: todolist todo message event card doc upload folder chat_line.
+datasource: basecamp
+title: Basecamp item
+columns:
+  id: { type: int, flags: [id], label: Basecamp id }
+  project_id: { type: int, label: Basecamp project }
+  tool: { type: string, enum: [todolist, todo, message, event, card, doc, upload, folder, chat_line] }
+  title: { type: string, flags: [title, searchable] }
+  parent_id: { type: int, label: In (Basecamp id) }
+  parent_title: { type: string, label: In }
+  creator_name: { type: string, label: Added by }
+  created_at: { type: timestamp, time_precision: minutes, label: Added }
+  completed: { type: bool }
+  comments_count: { type: int, label: Comments }
+  url: { type: string, label: Link }
+cmd:
+  rhai: |
+    let project = ();
+    let tool = ();
+    for c in conditions {
+      if c.field == "project_id" { project = c.value; }
+      if c.field == "tool" { tool = c.value; }
+    }
+    if project == () || tool == () { return []; }
+    let out = run(["items", tool, project]);
+    if out.exit_code != 0 { throw out.stderr; }
+    parse_json(out.stdout)

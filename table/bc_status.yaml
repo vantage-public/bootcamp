@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Sets a Basecamp item's status: reading
+# table("bc_status").where("project_id", p).where("id", i).where("status", "trashed") puts it
+# in Basecamp's trash; "active" takes it out again. Only the bc_trash action reads it.
+datasource: basecamp
+title: Basecamp status change
+columns:
+  id: { type: int, flags: [id] }
+  project_id: { type: int }
+  status: { type: string, enum: [trashed, active] }
+cmd:
+  rhai: |
+    let project = ();
+    let id = ();
+    let status = ();
+    for c in conditions {
+      if c.field == "project_id" { project = c.value; }
+      if c.field == "id" { id = c.value; }
+      if c.field == "status" { status = c.value; }
+    }
+    if project == () || id == () || status == () { return []; }
+    if status != "trashed" && status != "active" { throw `unknown status ${status}`; }
+    let verb = if status == "trashed" { "trash" } else { "untrash" };
+    let out = run([verb, project, id]);
+    if out.exit_code != 0 { throw out.stderr; }
+    parse_json(out.stdout)

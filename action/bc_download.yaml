@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Downloads a Basecamp file over `dest`, a file in the calling run's temp dir (a save_to_file
+# copy). Its own action so scenario tests can stub it. Called by move_from_basecamp only.
+kind: script
+label: Download a Basecamp file
+params:
+  url: { type: string }
+  dest: { type: string }
+returns:
+  bytes: { type: int }
+body: |
+  let d = table("bc_download").where("url", args.url).where("dest", args.dest).first();
+  if d == () { fail("Basecamp sent no file"); }
+  #{ bytes: d.bytes }

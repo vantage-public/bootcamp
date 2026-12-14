@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The Basecamp account's projects, to pick a twin from when linking (link_basecamp_project).
+# Each says which Bootcamp project it is already linked to, if one the caller can see. Never
+# for clients.
+kind: script
+label: Basecamp projects
+returns:
+  projects: { type: array }
+body: |
+  if !session.is_desktop() && session.kind == "client" { fail("Only the team can link projects to Basecamp"); }
+  let linked = #{};
+  for p in table("project").where("basecamp_id", "is_not", null()).list() {
+    linked[`${p.basecamp_id}`] = #{ id: `${p.id}`, name: p.name };
+  }
+  let out = [];
+  for b in table("bc_project").list() {
+    let l = linked[`${b.id}`];
+    out.push(#{ id: b.id, name: b.name, description: b.description, status: b.status, url: b.url,
+      linked_project: if l == () { () } else { l.id }, linked_project_name: if l == () { () } else { l.name } });
+  }
+  #{ projects: out }
