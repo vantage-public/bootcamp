@@ -1,11 +1,16 @@
-// Calendar: every route under /projects/:projectKey/calendar/*. Placeholder: chunk 03 owns this folder.
+// Calendar: every route under /projects/:projectKey/calendar/*.
 import { Route, Routes } from "react-router";
-import { ToolPlaceholder } from "@/components/ToolPlaceholder";
+import { CalendarPage } from "./CalendarPage";
+import { EventPage } from "./EventPage";
+import { EventFormPage } from "./EventForm";
 
 export default function CalendarTool() {
   return (
     <Routes>
-      <Route index element={<ToolPlaceholder title="Calendar" />} />
+      <Route index element={<CalendarPage />} />
+      <Route path="new" element={<EventFormPage />} />
+      <Route path=":eventKey" element={<EventPage />} />
+      <Route path=":eventKey/edit" element={<EventFormPage />} />
     </Routes>
   );
 }

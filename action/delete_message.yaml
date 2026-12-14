@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Deletes a message with everything hanging on it: its comments (and their boosts), its boosts,
+# its activity lines and anyone's bookmarks of it. Its author may, and so may an owner of its
+# project. An exception on the comment, boost and bookmark rules (they let only a row's own
+# author or person delete it), so the body checks who is asking first. The message is read
+# under the caller's row rules: one they can't see doesn't exist for them.
+kind: script
+label: Delete message
+params:
+  message: { type: string }
+returns:
+  deleted: { type: bool }
+body: |
+  let m = table("message").get(args.message);
+  if m == () { fail("That message doesn't exist"); }
+  if !session.is_desktop() && `${m.author}` != `${session.person}` {
+    let mine = table("membership").where("project", m.project).where("person", session.person).first();
+    if mine == () || mine.role != "owner" { fail("Only its author or a project owner can delete a message"); }
+  }
+  atomic {
+    for c in table("comment").where("message", m.id).list() {
+      for b in table("boost").where("comment", c.id).list() { table("boost").delete(b.id); }
+      for a in table("activity").where("comment", c.id).list() { table("activity").delete(a.id); }
+      table("comment").delete(c.id);
+    }
+    for b in table("boost").where("message", m.id).list() { table("boost").delete(b.id); }
+    for a in table("activity").where("message", m.id).list() { table("activity").delete(a.id); }
+    for k in table("bookmark").where("message", m.id).list() { table("bookmark").delete(k.id); }
+    table("message").delete(m.id);
+  };
+  #{ deleted: true }

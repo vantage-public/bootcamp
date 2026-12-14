@@ -1,0 +1,37 @@
+/* FullCalendar in Bootcamp's colours (its own CSS is injected by the package). */
+.bc-calendar .fc {
+  --fc-border-color: var(--border);
+  --fc-today-bg-color: #fbf6df;
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-list-event-hover-bg-color: var(--accent);
+  --fc-event-bg-color: var(--accent);
+  --fc-event-border-color: transparent;
+  --fc-event-text-color: var(--foreground);
+  --fc-button-bg-color: var(--card);
+  --fc-button-border-color: var(--border);
+  --fc-button-text-color: var(--foreground);
+  --fc-button-hover-bg-color: var(--accent);
+  --fc-button-hover-border-color: var(--border);
+  --fc-button-active-bg-color: var(--secondary);
+  --fc-button-active-border-color: var(--border);
+  font-size: 13px;
+}
+.bc-calendar .fc .fc-toolbar-title { font-size: 1.15rem; font-weight: 700; }
+.bc-calendar .fc .fc-button { font-size: 13px; padding: 0.25em 0.7em; box-shadow: none !important; }
+.bc-calendar .fc .fc-col-header-cell-cushion { font-size: 11px; font-weight: 600; text-transform: uppercase; color: var(--muted-foreground); }
+.bc-calendar .fc .fc-daygrid-day-number { font-size: 12px; font-weight: 600; color: var(--foreground); }
+.bc-calendar .fc .fc-day-other .fc-daygrid-day-number { color: var(--muted-foreground); }
+.bc-calendar .fc .fc-daygrid-day-frame { min-height: 6.5rem; cursor: pointer; }
+.bc-calendar .fc .fc-day-sat,
+.bc-calendar .fc .fc-day-sun { background: #fbfbf9; }
+.bc-calendar .fc .fc-day-today { background: var(--fc-today-bg-color) !important; }
+.bc-calendar .fc-event { cursor: pointer; }
+.bc-calendar .fc-daygrid-event { white-space: normal; padding: 2px 4px; margin-top: 2px; border-radius: 4px; }
+.bc-calendar .fc-daygrid-event.bc-event { background: var(--accent); border-left: 3px solid var(--primary); }
+.bc-calendar .fc-daygrid-event.bc-todo { background: transparent; }
+.bc-calendar .fc-daygrid-event.bc-todo:hover { background: var(--muted); }
+.bc-calendar .fc-daygrid-dot-event .fc-event-title { font-weight: 600; }
+.bc-calendar .fc-list-event.bc-todo .fc-list-event-dot { display: none; }
+.bc-calendar .fc-list-event-dot { border-color: var(--primary); }
+.bc-calendar .fc-list-day-cushion { background: var(--muted) !important; }

@@ -9,6 +9,13 @@ columns:
   event.title: { type: string, label: Event, flags: [title] }
   person: { type: string, flags: [mandatory], references: person }
   person.name: { type: string, label: Person }
+  project.name: { type: string, label: Project }
+  # The event's own fields, for My Events (one query, filtered and sorted by the server).
+  event_starts_at: { type: timestamp, time_precision: minutes, label: Starts, flags: [calculated], expr: 'surreal::expr("event.starts_at")' }
+  event_ends_at: { type: timestamp, time_precision: minutes, label: Ends, flags: [calculated], expr: 'surreal::expr("event.ends_at")' }
+  event_all_day: { type: bool, label: All day, flags: [calculated], expr: 'surreal::expr("event.all_day")' }
+  # When it is over (its end, else its start): "upcoming" is event_until >= today.
+  event_until: { type: timestamp, time_precision: minutes, label: Until, flags: [calculated], expr: 'surreal::expr("event.ends_at ?? event.starts_at")' }
 invariants:
   # Participants of events hidden from clients are seen only by the project's team (owner or member
   # of the row's project, by membership role).

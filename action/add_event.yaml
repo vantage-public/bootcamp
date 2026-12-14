@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Add an event to a project's calendar, with its participants and a line in the project's
+# activity. The event hooks stamp who made it, clean the notes, and refuse a client's
+# team-only event. All-day events are stored at midnight UTC of their first day; their end is
+# the last day (inclusive), as moved Basecamp events keep it.
+kind: script
+label: Add an event
+params:
+  project: { type: string }
+  title: { type: string }
+  starts_at: { type: timestamp }
+  ends_at: { type: timestamp, required: false }
+  all_day: { type: bool, required: false }
+  notes: { type: string, required: false }
+  participants: { type: string, required: false }   # person ids, comma-separated
+  client_visible: { type: bool, required: false }
+returns:
+  event: { type: string }
+# atomic: the event, its participant links and the activity line land together.
+atomic: true
+body: |
+  let title = args.title ?? "";
+  title.trim();
+  if title == "" { fail("Give the event a name"); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  if args.starts_at == () || args.starts_at == "" { fail("Pick when the event starts"); }
+  if args.ends_at != () && args.ends_at != "" && `${args.ends_at}` < `${args.starts_at}` {
+    fail("The event can't end before it starts");
+  }
+  let me = session.person;
+  let visible = args.client_visible == true;
+  let e = #{ project: args.project, title: title, starts_at: args.starts_at, all_day: args.all_day == true,
+    client_visible: visible, created_by: me, created_at: now() };
+  if args.ends_at != () && args.ends_at != "" { e.ends_at = args.ends_at; }
+  if args.notes != () && args.notes != "" { e.notes = args.notes; }
+  let id = table("event").insert(e);
+  if args.participants != () && args.participants != "" {
+    for x in args.participants.split(",") {
+      let who = x;
+      who.trim();
+      if who != "" { table("event_participant").insert(#{ event: id, project: args.project, person: who }); }
+    }
+  }
+  table("activity").insert(#{ project: args.project, actor: me, verb: "created", subject_kind: "event", event: id,
+    summary: title, at: now(), client_visible: visible });
+  let eid = `${id}`;
+  if !eid.contains(":") { eid = `event:${eid}`; }
+  #{ event: eid }
