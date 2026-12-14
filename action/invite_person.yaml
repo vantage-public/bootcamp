@@ -86,21 +86,28 @@ body: |
   }
 
   let open = table("invitation").where("project", args.project).where("email", email).where("accepted_at", "is", null()).first();
+  // An open invitation a placeholder is attached to is replaced, never patched: a link handed out
+  // earlier must not start claiming the placeholder.
+  let replace = ();
   if open != () {
+    if open.role != role { fail(`This address already has an open invitation as ${open.role}; withdraw it first`); }
     if ph != () && `${open.person}` != `${ph.id}` {
-      // Never re-point someone else's open invitation at a placeholder: only one made for the
-      // placeholder's own address, and naming nobody yet, takes it.
+      // Only an invitation made for the placeholder's own address, and naming nobody yet, is
+      // replaced (owners only: `ph` is set for owners alone).
       if open.person != () || ph.email != email { fail("This address already has an open invitation; withdraw it first"); }
-      table("invitation").patch(open.id, #{ person: ph.id });
-      open.person = ph.id;
+      replace = open.id;
+    } else {
+      // The link goes back only to someone who could have made that invitation: owners always,
+      // members for a member or client invitation that names no placeholder.
+      let could = is_owner || (["member", "client"].contains(open.role) && open.person == ());
+      if !could { return #{ result: "already_invited", invitation: `${open.id}` }; }
+      return #{ result: "already_invited", invitation: `${open.id}`, token: open.token };
     }
-    // The link of an invitation that hands a placeholder over is shown to owners only.
-    if open.person != () && !is_owner { return #{ result: "already_invited", invitation: `${open.id}` }; }
-    return #{ result: "already_invited", invitation: `${open.id}`, token: open.token };
   }
   let token = random_string(24);
-  // atomic: the invitation and its activity line land together.
+  // atomic: the replaced invitation goes, the new one and its activity line land together.
   let inv = atomic {
+    if replace != () { table("invitation").delete(replace); }
     let row = #{ project: args.project, email: email, role: role, token: token, invited_by: me, created_at: now() };
     if ph != () { row.person = ph.id; }
     let inv = table("invitation").insert(row);

@@ -36,8 +36,8 @@ invariants:
       });
     exceptions:
       - { type: action, name: revoke_invitation }
-      # invite_person names a placeholder on an open invitation made for the placeholder's own
-      # address and naming nobody yet (owners only).
+      # invite_person replaces (deletes, then makes anew with a fresh token) an open invitation
+      # made for a placeholder's own address and naming nobody yet (owners only).
       - { type: action, name: invite_person }
 hook:
   normalise: |

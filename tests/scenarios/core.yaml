@@ -177,7 +177,23 @@ scenarios:
         assert:
           - result.result == "invited"
           - table("invitation").where("email", "quinn@client.test").first().person == "person:quinn"
-        what_if: [invite-for-a-placeholder-of-another-project, re-point-an-open-invitation]
+        what_if: [invite-for-a-placeholder-of-another-project, re-point-an-open-invitation, placeholder-replaces-an-earlier-link]
+
+  placeholder-replaces-an-earlier-link:
+    steps:
+      - step: An earlier link for a placeholder's address is withdrawn and a new one names the placeholder
+        before: |
+          set("person", "person:pat", #{ name: "Pat Client", email: "pat@client.test", kind: "client", placeholder: true });
+          set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
+          set("invitation", "invitation:old", #{ project: "project:bakery", email: "pat@client.test", role: "client", token: "old-link-0001", invited_by: "person:ben" });
+        do: { action: invite_person, args: { project: $bakery, email: "pat@client.test", role: client } }
+        assert:
+          - result.result == "invited"
+          - result.token != "old-link-0001"
+          - table("invitation").get("invitation:old") == ()
+          - table("invitation").where("token", "old-link-0001").count() == 0
+          - bakery_invites.count() == 1
+          - bakery_invites.first().person == "person:pat"
 
   invite-for-a-placeholder-of-another-project:
     steps:
@@ -213,6 +229,7 @@ scenarios:
         assert:
           - result.result == "already_member"
         what_if: [member-names-a-placeholder, member-invites-by-a-placeholder-email, member-invites-an-owner,
+          member-reinvites-an-owner-invitation, member-reinvites-a-placeholder-invitation,
           member-withdraws-own-invitation, member-withdraws-someone-elses-invitation, client-withdraws-an-invitation]
 
   member-names-a-placeholder:
@@ -245,6 +262,29 @@ scenarios:
           set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
         do: { action: invite_person, args: { project: $bakery, email: "boss@example.test", role: owner } }
         fails: "Only the project's owners can invite another owner"
+
+  member-reinvites-an-owner-invitation:
+    steps:
+      - step: Re-inviting an address with an open owner invitation doesn't hand its link to a member
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("invitation", "invitation:boss", #{ project: "project:bakery", email: "boss@example.test", role: "owner", token: "boss-link-0001", invited_by: "person:ada" });
+        do: { action: invite_person, args: { project: $bakery, email: "boss@example.test", role: member } }
+        fails: "already has an open invitation as owner"
+
+  member-reinvites-a-placeholder-invitation:
+    steps:
+      - step: Re-inviting an address whose open invitation names a placeholder gives a member no link
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("person", "person:quinn", #{ name: "Quinn", email: "basecamp-53700071@placeholder.invalid", kind: "client", placeholder: true });
+          set("invitation", "invitation:quinn", #{ project: "project:bakery", email: "quinn@client.test", role: "client", token: "quinn-link-0001", invited_by: "person:ada", person: "person:quinn" });
+        do: { action: invite_person, args: { project: $bakery, email: "quinn@client.test", role: client } }
+        assert:
+          - result.result == "already_invited"
+          - result.token == ()
 
   member-withdraws-own-invitation:
     steps:
