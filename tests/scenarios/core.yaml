@@ -332,10 +332,26 @@ scenarios:
           - table("card_column").where("kind", "triage").count() == 1
           - table("folder").count() == 1
           - table("activity").where("verb", "created").count() == 1
-        what_if: [project-without-name]
+        what_if: [project-without-name, client-starts-project, newcomer-starts-project]
 
   project-without-name:
     steps:
       - step: A project needs a name
         do: { action: create_project, args: { name: "  ", owner: "person:ben" } }
         fails: "Give the project a name"
+
+  client-starts-project:
+    steps:
+      - step: Clara, who is only ever a client, can't start a project
+        do: { action: create_project, args: { name: "My own project", owner: "person:clara" } }
+        fails: "Clients can't start projects"
+
+  newcomer-starts-project:
+    steps:
+      - step: Someone who just signed up, with no projects yet, may start one
+        before: |
+          table("person").insert(#{ id: "person:nina", name: "Nina New", email: "nina@bootcamp.test", kind: "member" });
+        do: { action: create_project, args: { name: "First project", owner: "person:nina" } }
+        assert:
+          - result.project != ()
+          - table("membership").where("person", "person:nina").where("role", "owner").count() == 1

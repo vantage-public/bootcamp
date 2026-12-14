@@ -107,6 +107,34 @@ scenarios:
           - table("todolist").where("basecamp_id", 10603036209).count() == 1
           - table("todo").where("todolist", table("todolist").where("basecamp_id", 10603036209).first().id).count() == 2
           - table("person").count() == 6
+          - table("todo").where("basecamp_id", 10603036213).first().completed_by == ()
+          - table("todo").where("basecamp_id", 10603036213).first().completed_at == ()
+      - step: An open to-do stays open with nobody as its completer, whatever else Basecamp sends
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700057, name: "Annie Bryan", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036232
+              title: "Upload"
+              created_at: "2026-12-11T16:21:00.000Z"
+              creator: { id: 53700057 }
+              completed: false
+              completed_at: "2026-12-12T08:00:00.000Z"
+              completed_by: { id: 53700057, name: "Annie Bryan" }
+              assignees: []
+              steps: []
+              comments: []
+              boosts: []
+              list: { id: 10603036209, title: "Listener questions" }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todo, id: 10603036232 } }
+        assert:
+          - table("todo").where("basecamp_id", 10603036232).first().completed == false
+          - table("todo").where("basecamp_id", 10603036232).first().completed_by == ()
+          - table("todo").where("basecamp_id", 10603036232).first().completed_at == ()
+          # the done to-do of the first step keeps Basecamp's completer and time
+          - table("todo").where("basecamp_id", 10603036252).first().completed_by == table("person").where("basecamp_id", 53700058).first().id
+          - table("todo").where("basecamp_id", 10603036252).first().completed_at == "2026-12-12T11:42:00.000000Z"
       - step: A to-do a bot added moves without making the bot a person, its name kept in the activity line
         stub:
           bc_trash: { status: trashed }

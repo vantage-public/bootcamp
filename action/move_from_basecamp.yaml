@@ -171,7 +171,10 @@ body: |
         if found != () { return `${found.id}`; }
         let tid = rid.call("todo", table("todo").insert(#{ project: pid, todolist: list_id, title: t.title ?? "To-do",
           notes: sane.call(t.notes), due_on: dt.call(t.due_on), completed: t.completed == true,
-          completed_at: dt.call(t.completed_at), completed_by: who.call(t.completed_by), position: t.position ?? 0,
+          // Who and when only for a to-do Basecamp says is done; a bot's completion falls to the mover.
+          completed_at: if t.completed == true { dt.call(t.completed_at) } else { () },
+          completed_by: if t.completed == true && t.completed_by != () { who.call(t.completed_by) } else { () },
+          position: t.position ?? 0,
           created_by: who.call(t.creator), created_at: dt.call(t.created_at), basecamp_id: t.id }));
         for a in t.assignees ?? [] {
           let pa = only.call(a);
@@ -216,8 +219,11 @@ body: |
       let add_upload = |folder_id, x| {
         let found = table("upload").where("basecamp_id", x.id).first();
         if found != () { return #{ id: `${found.id}`, url: () }; }
+        // Only safe types are kept (lib/filetype.rhai): HTML, SVG and the like become downloads.
+        import "filetype" as filetype;
+        let ct = filetype::safe_content_type(x.content_type);
         let id = rid.call("upload", table("upload").insert(#{ project: pid, folder: folder_id, filename: x.filename ?? "file",
-          description: x.description, content_type: x.content_type, size: x.byte_size ?? 0, file: blob(1),
+          description: x.description, content_type: ct, size: x.byte_size ?? 0, file: blob(1),
           position: x.position ?? 0, client_visible: x.visible_to_clients == true, uploaded_by: who.call(x.creator),
           created_at: dt.call(x.created_at), basecamp_id: x.id }));
         talk.call("upload", id, x);
