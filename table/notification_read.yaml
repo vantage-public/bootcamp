@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# When a person last looked at their notifications: one private row each. Notifications newer
+# than `seen_at` count as unread (the top bar's badge); "Mark all read" moves it to now.
+datasource: bootcamp
+title: Notifications read
+columns:
+  id: { type: string, flags: [id] }
+  person: { type: string, flags: [mandatory], references: person }
+  person.name: { type: string, label: Person }
+  seen_at: { type: timestamp, time_precision: seconds, label: Last read, flags: [title] }
+invariants:
+  # Private: each person sees and writes only their own row. A SurrealDB condition on the
+  # record: `table.where("person", session.person)` compares the link with text and matches
+  # nothing (reads empty, inserts fail "does not belong to this set").
+  person:
+    script: |
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("person = type::record('person', {})", [key]));
+hook:
+  normalise: |
+    if op == "insert" && record.person == () && session != () && session.person != () { record.person = session.person; }
+    if record.seen_at == () { record.seen_at = now(); }
+    record

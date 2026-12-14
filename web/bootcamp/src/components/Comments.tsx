@@ -29,8 +29,20 @@ export type CommentKind = "todo" | "message" | "event" | "card" | "doc" | "uploa
 export const Comments = observer(function Comments({ kind, item }: { kind: CommentKind; item: string }) {
   const db = useDb();
   const { items, loadState } = useCollection(db.comments.where({ [kind]: item }).sort("created_at", "asc"));
-  const ids = items.map((c) => c.id);
-  const boosts = useCollection(db.boosts.where({ comment: ids.length ? ids : ["comment:none"] }).sort("created_at", "asc"));
+
+  return (
+    <section className="mt-8 border-t pt-6">
+      <h2 className="sr-only">Comments</h2>
+      {loadState !== "loading" && items.length > 0 && <Thread items={items} />}
+      <AddComment kind={kind} item={item} />
+    </section>
+  );
+});
+
+/** The loaded comments with their boosts: the boosts query opens only once there are comment ids. */
+const Thread = observer(function Thread({ items }: { items: readonly CommentRow[] }) {
+  const db = useDb();
+  const boosts = useCollection(db.boosts.where({ comment: items.map((c) => c.id) }).sort("created_at", "asc"));
   const byComment = new Map<string, BoostRow[]>();
   for (const b of boosts.items) {
     const k = b.comment.id ?? "";
@@ -38,15 +50,12 @@ export const Comments = observer(function Comments({ kind, item }: { kind: Comme
     list.push(b);
     byComment.set(k, list);
   }
-
   return (
-    <section className="mt-8 border-t pt-6">
-      <h2 className="sr-only">Comments</h2>
-      <div className="flex flex-col gap-5">
-        {loadState !== "loading" && items.map((c) => <CommentItem key={c.id} comment={c} boosts={byComment.get(c.id) ?? []} />)}
-      </div>
-      <AddComment kind={kind} item={item} />
-    </section>
+    <div className="flex flex-col gap-5">
+      {items.map((c) => (
+        <CommentItem key={c.id} comment={c} boosts={byComment.get(c.id) ?? []} />
+      ))}
+    </div>
   );
 });
 

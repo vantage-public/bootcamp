@@ -151,9 +151,10 @@ entities:
   # Chat
   - name: chat_lines
     observe: chat_line
-    writable: [project, body, filename, content_type]
+    # A file is attached through start_chat_upload / confirm_chat_upload, not written here.
+    writable: [project, body]
     params:
-      columns: [project, author, author.name, body, created_at, filename, content_type, basecamp_id]
+      columns: [project, author, author.name, body, created_at, filename, content_type, size, basecamp_id]
       filter: [project, author, created_at]
       default_sort: created_at
 
@@ -189,7 +190,29 @@ entities:
       filter: [project, subject_kind]
       default_sort: -created_at
 
-actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment,
+  # Activity by others on items I made, am assigned to or commented on (table/notification.yaml),
+  # and when I last read them (one private row per person).
+  - name: notifications
+    observe: notification
+    read_only: true
+    params:
+      columns: [project, project.name, actor, actor.name, verb, subject_kind, summary, at, todolist, todo, message, event, card, doc, upload, folder, comment]
+      filter: [project, at, subject_kind]
+      default_sort: -at
+  - name: notification_reads
+    observe: notification_read
+    writable: [person, seen_at]
+    deny: { actions: [delete] }
+    params:
+      columns: [person, seen_at]
+      filter: [person]
+
+actions: [
+  # The jump box and search page: titles across my projects, through the row rules.
+  search_items,
+  # Chat: attach a file to a new line (signed PUT, then a check of the bytes).
+  start_chat_upload, confirm_chat_upload,
+  sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment,
   # An invitation's sender or a project owner withdraws it (direct deletes are refused).
   revoke_invitation,
   # A project owner deletes someone else's comment (authors delete their own directly).

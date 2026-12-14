@@ -18,10 +18,15 @@ columns:
   doc: { type: string, references: doc }
   upload: { type: string, label: File, references: upload }
 invariants:
-  # Bookmarks are private: each person sees and writes only their own.
+  # Bookmarks are private: each person sees and writes only their own. A SurrealDB condition on
+  # the record: `table.where("person", session.person)` compared the link with text and matched
+  # nothing (no bookmarks listed, inserts failed "does not belong to this set").
   person:
     script: |
-      table.where("person", session.person);
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("person = type::record('person', {})", [key]));
 hook:
   normalise: |
     if op == "insert" {

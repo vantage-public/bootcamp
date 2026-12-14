@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The signed-in person's notifications: activity lines, by someone else, on items they created,
+# are assigned to (to-dos, cards), take part in (events) or commented on. A second key over the
+# `activity` rows, read-only; the datasource rules (project membership, client visibility) apply
+# to it as to activity, and its own rule narrows it to the caller's items.
+datasource: bootcamp
+table: activity
+title: Notification
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  actor: { type: string, references: { table: person, kind: has_one, name: actor } }
+  actor.name: { type: string, label: Who }
+  verb: { type: string, enum: [created, completed, reopened, commented, moved, updated, archived, invited, joined, uploaded, boosted] }
+  subject_kind: { type: string, label: Item kind, enum: [project, todolist, todo, message, event, card, doc, upload, folder, comment, chat_line] }
+  summary: { type: string, flags: [title, searchable] }
+  at: { type: timestamp, time_precision: minutes, label: When }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  todolist: { type: string, label: To-do list, references: todolist }
+  todo: { type: string, label: To-do, references: todo }
+  message: { type: string, references: message }
+  event: { type: string, references: event }
+  card: { type: string, references: card }
+  doc: { type: string, references: doc }
+  upload: { type: string, label: File, references: upload }
+  folder: { type: string, references: folder }
+  comment: { type: string, references: comment }
+deny:
+  actions: [insert, update, delete, delete_all, import]
+invariants:
+  # Lines by others on my items. `P` is the caller as a record; each item kind lists what makes
+  # it "mine": I made it, I'm assigned to it or take part in it, or I commented on it.
+  actor:
+    script: |
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      let p = "type::record('person', {})";
+      let commented = |col| `${col} IN (SELECT VALUE ${col} FROM comment WHERE author = ${p} AND ${col} != NONE)`;
+      let parts = [
+        `(todo != NONE AND (todo.created_by = ${p} OR todo IN (SELECT VALUE todo FROM todo_assignee WHERE person = ${p}) OR ${commented.call("todo")}))`,
+        `(message != NONE AND (message.author = ${p} OR ${commented.call("message")}))`,
+        `(event != NONE AND (event.created_by = ${p} OR event IN (SELECT VALUE event FROM event_participant WHERE person = ${p}) OR ${commented.call("event")}))`,
+        `(card != NONE AND (card.created_by = ${p} OR card IN (SELECT VALUE card FROM card_assignee WHERE person = ${p}) OR ${commented.call("card")}))`,
+        `(doc != NONE AND (doc.author = ${p} OR ${commented.call("doc")}))`,
+        `(upload != NONE AND (upload.uploaded_by = ${p} OR ${commented.call("upload")}))`,
+        `(todolist != NONE AND todo = NONE AND todolist.created_by = ${p})`,
+      ];
+      let expr = `(actor != ${p} AND (${parts.reduce(|a, b| if a == "" { b } else { a + " OR " + b }, "")}))`;
+      let n = 0;
+      let at = expr.index_of("{}");
+      while at >= 0 { n += 1; at = expr.index_of("{}", at + 2); }
+      let args = [];
+      for j in 0..n { args.push(key); }
+      table.with_condition(surreal::expr(expr, args));

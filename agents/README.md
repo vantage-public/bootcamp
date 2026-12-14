@@ -84,6 +84,45 @@
   `active` again). Deleted in Bootcamp: the to-do, its comment, the "Design" list the move
   created, the "moved" activity line and the placeholder "Bootcamp Tester" the move created
   (person:01a2740a-a637-…, nothing else named it). Website Redesign is back to empty.
+- Chat move test (implementer E, 2026-12-14 10:26, chunk 06). As Ada in the browser, Chat of
+  "Making a Podcast" → Move from Basecamp → chat lines 10603036192 ("Got it, thanks for letting
+  us know", Cheryl, boost by Annie) and 10603036188 (Victor's foodnetwork link, boost "YUM!" by
+  Annie). Both arrived with their Basecamp times and boosts. Basecamp can't trash chat lines, so
+  both are untouched there. Deleted in Bootcamp: the two lines, their two boosts, the two
+  "moved" activity lines, and the placeholders Cheryl Walters, Victor Cooper and Annie Bryan the
+  move created (nothing else named them). The Podcast chat is empty again.
+- Chat test rows (implementer E): 70 "Paging test line … (implementer E)" lines in Spring hiring,
+  a few test lines and a boost in the bakery chat, a probe comment on "Register the domain" (with
+  its activity line) and a probe bookmark: all deleted. Ada keeps one `notification_read` row
+  (from trying "Mark all read").
+- Card table and Docs & Files move test (implementer D, 2026-12-14 10:28-10:31, chunks 04/05).
+  As Ada in the browser, "Making a Podcast" → Move from Basecamp: card "Calendar Tetris"
+  10603036012 (arrived on hold in a new "Scheduled" column, 0/4 steps, 1 comment, assignee),
+  upload "rework-cover3.avif" 10603036292 (7535 bytes, preview shown) and doc "Intro/Outro for
+  Victor's Interview" 10603036297 (1 comment). All three went to Basecamp's trash and were
+  restored with `status/active.json` (listed as active again). Deleted in Bootcamp: the card,
+  doc and upload with their comments and "moved" lines, the "Scheduled" column the move made,
+  and the placeholders Victor Cooper, Steve Marsh, Cheryl Walters and Annie Bryan (nothing else
+  named them). The Podcast project is back to its starting columns and root folder.
+- Card/docs probe rows (implementer D): a "Review"/"Checking" column, card "Probe card from
+  implementer D" (notes, step, comment, boost), folder "Probe folder D(2)" and doc "Probe doc D"
+  in the bakery; two XSS probe uploads (.html, .svg) in Spring hiring; three "moved" lines on
+  card:gallery from drag tests. All deleted; card:gallery is back at the top of the bakery's
+  triage row.
+- Message and event move test (implementer C, 2026-12-14 10:20-10:22, chunks 02/03). As Ada in
+  the browser, "Website Redesign" → Message Board → Move from Basecamp → message "Idea: a
+  customer stories page" 10603074609 (1 comment, category Pitch); Calendar → Move from Basecamp
+  → event "Office closed" 10603074661 (all day, Dec 24 – Jan 1). Both arrived (the event across
+  its 9 days) and went to Basecamp's trash; restored with `status/active.json` (read back as
+  `active`). Deleted in Bootcamp: the message with its comment and "moved" line
+  (`delete_message`), the event with its "moved" line (`delete_event`), the "Pitch" category and
+  the placeholder "Bootcamp Tester" the move created (nothing else named it). Website Redesign is
+  back to empty.
+- Message board / calendar probe rows (implementer C): messages "Probe message", "Clara visible
+  probe", "Test probe: photo shoot plan" (with a comment and a boost), events "Probe event",
+  "Test probe: photo shoot", "Edit probe" (with Clara's comment): all deleted through the delete
+  actions, with their participants and activity lines. Messages and events are back to the 4 + 4
+  seed rows.
 
 ## Decisions
 - 2026-12-14: no second Basecamp user for now (invite limit); test authors and assignees

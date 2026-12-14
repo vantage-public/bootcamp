@@ -13,6 +13,7 @@ columns:
   file: { type: binary }
   filename: { type: string }
   content_type: { type: string, label: Type }
+  size: { type: bytes }   # of the attached file
   basecamp_id: { type: int, label: Basecamp id }
 references:
   boosts: { table: boost, kind: has_many, foreign_key: chat_line }
@@ -46,6 +47,11 @@ hook:
     if op == "insert" {
       if record.created_at == () { record.created_at = now(); }
       if record.author == () && session != () && session.person != () { record.author = session.person; }
+    }
+    // A file's type is kept only when it is safe to serve (lib/filetype.rhai): no HTML or SVG.
+    if record.content_type != () {
+      import "filetype" as filetype;
+      record.content_type = filetype::safe_content_type(record.content_type);
     }
     record
   # The team rule refuses a client's insert; this gives them the reason (lib/team.rhai).

@@ -1,11 +1,12 @@
-// Chat: every route under /projects/:projectKey/chat/* (team only). Placeholder: chunk 06 owns this folder.
+// Chat: every route under /projects/:projectKey/chat/* (team only: the registry hides it from
+// clients, and the row rules give them no lines).
 import { Route, Routes } from "react-router";
-import { ToolPlaceholder } from "@/components/ToolPlaceholder";
+import { ChatPage } from "./ChatPage";
 
 export default function ChatTool() {
   return (
     <Routes>
-      <Route index element={<ToolPlaceholder title="Chat" />} />
+      <Route index element={<ChatPage />} />
     </Routes>
   );
 }
