@@ -16,6 +16,14 @@ body: |
   if inv == () { fail("This invitation doesn't exist or was withdrawn"); }
   if inv.accepted_at != () { fail("This invitation was already used"); }
   let me = session.person;
+  // An invitation that names a placeholder hands that placeholder's history over, so it is for
+  // the person it was sent to: not for whoever sent it, and not for the project's own team (who
+  // can see the invite links they or their colleagues made).
+  if inv.person != () {
+    let refuse = "This invitation was made for someone else";
+    if inv.invited_by != () && `${inv.invited_by}` == `${me}` { fail(refuse); }
+    if table("membership").where("project", inv.project).where("person", me).where("role", "in", ["owner", "member"]).count() > 0 { fail(refuse); }
+  }
   // atomic: the membership, the used invitation and the activity line land together.
   atomic {
     if table("membership").where("project", inv.project).where("person", me).count() == 0 {

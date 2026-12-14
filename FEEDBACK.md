@@ -76,3 +76,10 @@
 - Tried: looked for a way to put a row rule or a session check on a cmd table or its API entity.
 - Happened: datasource `invariants:` fail the load on `cmd`, and an entity's `scope:` only narrows by column.
 - Workaround: the list is an action (`basecamp_items`) whose body checks the caller's membership role; the web app calls it instead of reading an entity.
+
+## The web dev container hangs on a watch build
+
+- Wanted: the dev container rebuilds `web/bootcamp/dist` on every save.
+- Tried: editing sources under `web/bootcamp/src` with the container running.
+- Happened: `web_dev_status` stayed `building` and never left it; `dist/` went stale and the page showed only "Bootcamp is starting…". Seen at 09:13 on 2026-12-14.
+- Workaround: `web_dev_stop`, then `web_dev_start`. Each later occurrence is added below with its time.

@@ -1,0 +1,34 @@
+# Invitations are withdrawn only through the revoke_invitation action (its sender or a project
+# owner; proven in tests/scenarios/core.yaml, as access tests don't run actions). A direct delete
+# is refused for everyone, the sender included, and nobody edits an invitation (a re-pointed
+# invitation would hand a placeholder's history to whoever holds its link).
+app: bootcamp
+table: invitation
+cases:
+  - name: the sender can't delete their invitation directly
+    as: member.ada
+    record: { email: dora@bootcamp.test }
+    delete: true
+    expect: refused
+
+  - name: a member can't delete an invitation directly
+    as: member.ben
+    record: { email: dora@bootcamp.test }
+    delete: true
+    expect: refused
+
+  - name: nobody re-points an invitation at someone else
+    as: member.ada
+    record: { email: dora@bootcamp.test }
+    patch: { person: "person:ben" }
+    expect: refused
+
+  - name: nobody raises an invitation's role
+    as: member.ben
+    record: { email: dora@bootcamp.test }
+    patch: { role: owner }
+    expect: refused
+
+  - name: a non-member doesn't see the project's invitations
+    as: client.clara
+    list: { count: 0 }

@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Withdraws (deletes) an invitation: its inviter may, and so may an owner of its project; never a
+# client. The only way to delete an invitation: invitation's own `id` rule refuses every other
+# delete and names this action as its exception, so the body checks who is asking first. The
+# invitation is read under the caller's row rules: one of a project they aren't in doesn't exist
+# for them.
+kind: script
+label: Withdraw invitation
+params:
+  invitation: { type: string }
+returns:
+  deleted: { type: bool }
+body: |
+  let inv = table("invitation").get(args.invitation);
+  if inv == () { fail("That invitation doesn't exist"); }
+  if !session.is_desktop() {
+    let mine = table("membership").where("project", inv.project).where("person", session.person).first();
+    if mine == () || mine.role == "client" { fail("Only its sender or a project owner can withdraw an invitation"); }
+    if mine.role != "owner" && `${inv.invited_by}` != `${session.person}` {
+      fail("Only its sender or a project owner can withdraw an invitation");
+    }
+  }
+  if inv.accepted_at != () { fail("This invitation was already used"); }
+  table("invitation").delete(inv.id);
+  #{ deleted: true }

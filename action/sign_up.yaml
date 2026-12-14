@@ -37,6 +37,10 @@ body: |
     inv = table("invitation").where("token", args.invite_token).where("accepted_at", "is", null()).first();
     if inv == () { fail("This invitation link doesn't work any more; ask for a new one"); }
   }
+  // (accept_invitation refuses an invitation naming a placeholder to its inviter and to the
+  // project's team. Here the acceptor is a brand-new account, so it is neither; the typed email
+  // can't be the inviter's either, emails being unique. Without email verification a team member
+  // could still open a second account with a link they saw: owners alone make such links.)
   let kind = if inv != () && inv.role == "client" { "client" } else { "member" };
 
   let colours = ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#f79646", "#4bacc6", "#2c4d75", "#7f6000"];

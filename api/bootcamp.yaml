@@ -190,6 +190,8 @@ entities:
       default_sort: -created_at
 
 actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment,
+  # An invitation's sender or a project owner withdraws it (direct deletes are refused).
+  revoke_invitation,
   # A project owner deletes someone else's comment (authors delete their own directly).
   delete_comment,
   # Move from Basecamp (team only; each body refuses clients): pick a twin, list a tool's
