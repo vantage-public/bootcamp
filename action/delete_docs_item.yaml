@@ -27,9 +27,16 @@ body: |
   let items = [];
   let folders = [];
   if args.kind == "folder" {
+    // Each folder once (a parent loop can't make this spin; the folder hook refuses one), and
+    // at most 1,000 of them in one delete.
     let queue = [item.id];
+    let seen = #{};
     while queue.len() > 0 {
       let f = queue.shift();
+      let k = `${f}`;
+      if k in seen { continue; }
+      seen[k] = true;
+      if folders.len() >= 1000 { fail("This folder holds more than 1,000 folders; delete some of them first"); }
       folders.push(f);
       for d in table("doc").where("folder", f).list() { items.push(["doc", d.id]); }
       for u in table("upload").where("folder", f).list() { items.push(["upload", u.id]); }

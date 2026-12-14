@@ -7,6 +7,7 @@ import { formatStamp, formatWhen } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 import { Avatar } from "./Avatar";
+import { itemPath, subjectOf } from "./itemLink";
 import { Tooltip } from "./ui/tooltip";
 import { Loading } from "./EmptyState";
 
@@ -39,17 +40,14 @@ const KIND: Record<string, string> = {
 };
 
 /**
- * Where an activity line links to. Tools add their item kinds here as they land
- * (message → its page, card → its page, …); unknown kinds link to the project.
+ * Where an activity line links to: the item's page for every kind with one (to-dos, lists,
+ * messages, events, cards, docs, files, folders; components/itemLink.ts), else the project.
  */
 export function activityLink(a: Activity): string | null {
   const project = a.project.id;
   if (!project) return null;
-  if (a.subject_kind === "todo" && a.todo.id) return paths.todo(project, a.todo.id);
-  if (a.subject_kind === "todolist" && a.todolist.id) return paths.todolist(project, a.todolist.id);
-  if (a.subject_kind === "message" && a.message.id) return paths.message(project, a.message.id);
-  if (a.subject_kind === "event" && a.event.id) return paths.event(project, a.event.id);
-  return paths.project(project);
+  const { kind, id } = subjectOf(a as unknown as Parameters<typeof subjectOf>[0]);
+  return itemPath(kind, project, id) ?? paths.project(project);
 }
 
 /**

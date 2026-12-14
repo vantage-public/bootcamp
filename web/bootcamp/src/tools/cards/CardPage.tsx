@@ -23,9 +23,10 @@ import { RichTextView } from "@/components/RichTextView";
 import { Comments } from "@/components/Comments";
 import { Boosts } from "@/components/Boosts";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cardPaths, useAssigneesByCard } from "./data";
-import { CardStepsList } from "./CardSteps";
+import { Steps } from "@/components/Steps";
 
 /** One card: /projects/:p/cards/:cardKey. */
 export const CardPage = observer(function CardPage() {
@@ -98,6 +99,8 @@ const CardDetail = observer(function CardDetail({ card, crumbs, projectId }: { c
     <PageCard
       crumbs={crumbs}
       actions={
+        <>
+        <BookmarkButton kind="card" item={card.id} title={card.title} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="Card options">
@@ -110,6 +113,7 @@ const CardDetail = observer(function CardDetail({ card, crumbs, projectId }: { c
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </>
       }
     >
       <div className="mx-auto max-w-3xl">
@@ -221,7 +225,7 @@ const CardDetail = observer(function CardDetail({ card, crumbs, projectId }: { c
           </dd>
           <dt className="pt-1 font-medium text-muted-foreground">Steps</dt>
           <dd>
-            <CardStepsList cardId={card.id} projectId={projectId} />
+            <Steps parent={{ kind: "card", id: card.id }} projectId={projectId} membersOnly />
           </dd>
         </dl>
 

@@ -20,6 +20,16 @@ columns:
 references:
   comments: { table: comment, kind: has_many, foreign_key: message }
   boosts: { table: boost, kind: has_many, foreign_key: message }
+invariants:
+  # "Visible to clients" changes only through set_client_visible, which carries the new setting
+  # to the message's comments, boosts and activity lines. Who may edit at all is the validate hook.
+  id:
+    script: |
+      table.before_update(|record, stored| {
+        if record.client_visible != stored.client_visible { throw "Change who sees it with the \"Visible to clients\" switch"; }
+      });
+    exceptions:
+      - { type: action, name: set_client_visible }
 hook:
   normalise: |
     if op == "insert" {
@@ -36,3 +46,11 @@ hook:
       if why != () { throw why; }
     }
     record
+  validate: |
+    // Only its author or a project owner changes a message (lib/team.rhai). Comments, boosts
+    // and bookmarks on it have rules of their own.
+    if op != "insert" {
+      import "team" as team;
+      let why = team::editor_refusal(table("membership"), table("person"), session, stored, record, "author", "a message");
+      if why != () { throw why; }
+    }

@@ -60,6 +60,8 @@ uses. Tool code lives in its own folder and imports from here.
 | `Comments` | Comments.tsx | The comment thread under an item: `<Comments kind="todo" item={id} />` (add, edit own, delete own; owners delete any through `delete_comment`). |
 | `Boosts` | Boosts.tsx | The boost row under an item or comment. |
 | `ActivityFeed`, `activitySentence`, `activityLink` | ActivityFeed.tsx | A list of activity lines from a collection you pass (`db.activity.where(…).sort("at","desc").limit(n)`); add your item kind's link to `activityLink`. |
+| `Steps` | Steps.tsx | The steps of a to-do or a card: `<Steps parent={{ kind: "todo", id }} projectId={…} />` (`membersOnly` for cards). Tick, rename, assign, due date, delete, add. |
+| `BookmarkButton` | BookmarkButton.tsx | Bookmark toggle in an item page's PageCard `actions`: `<BookmarkButton kind="message" item={id} title={subject} />`. On the to-do, message, event, card, doc and file pages; one shared query. |
 | `ConfirmDialog` | ConfirmDialog.tsx | "Are you sure?" before a delete; `onConfirm` returns an error text to stay open. |
 | `MoveFromBasecamp` | MoveFromBasecamp.tsx | The "Move from Basecamp" button and side sheet for a tool page (below). |
 | `ui/*` | ui/ | Radix-based primitives: button, input/label, dialog, alert-dialog, dropdown-menu, popover, tooltip, checkbox. |
@@ -67,7 +69,15 @@ uses. Tool code lives in its own folder and imports from here.
 `lib/`: `db.ts` (`db`, `useDb`), `session.tsx` (`useSession`, `useMe`), `project.tsx`
 (`useProject`), `people.ts` (`usePeople`, `personOrName`, `useProjectMembers`), `actions.ts`
 (`runAction`, `outcome`, `errorText`, `useRunner`, `ActionResults`), `format.ts` (dates),
-`paths.ts` (every URL), `utils.ts` (`cn`, `idKey`, `fullId`, `htmlToText`, `isBlankHtml`).
+`paths.ts` (every URL), `utils.ts` (`cn`, `idKey`, `fullId`, `htmlToText`, `isBlankHtml`),
+`mediaCookie.ts` (`ensureMediaCookie()`: the session cookie the `/media/…` routes need before an
+`<img>` or download link). `ActivityFeed`'s `activityLink` and `itemLink.ts`'s `itemPath` open
+every item kind on its own page (`paths.card`, `paths.doc`, `paths.upload` added).
+
+Clearing a field: send `null` for a date or a link (it lands); send `""` for text (SurrealDB
+refuses NULL in an optional text field; the to-do and event hooks also turn a null `notes` into
+""). Dotted columns (`category.name`) stay stale after a patch changes their link: read the
+linked row by id instead (see `tools/messages/parts.tsx` `CategoryLabel`).
 
 ## MoveFromBasecamp
 

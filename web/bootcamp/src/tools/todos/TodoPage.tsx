@@ -23,10 +23,11 @@ import { RichTextView } from "@/components/RichTextView";
 import { Comments } from "@/components/Comments";
 import { Boosts } from "@/components/Boosts";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAssigneesByTodo } from "./data";
 import { useTick } from "./TodoRow";
-import { Subtasks } from "./Subtasks";
+import { Steps } from "@/components/Steps";
 
 /** One to-do: /projects/:p/todos/:todoKey. */
 export const TodoPage = observer(function TodoPage() {
@@ -92,6 +93,8 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
     <PageCard
       crumbs={crumbs}
       actions={
+        <>
+        <BookmarkButton kind="todo" item={todo.id} title={todo.title} />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="To-do options">
@@ -104,6 +107,7 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </>
       }
     >
       <div className="mx-auto max-w-3xl">
@@ -156,7 +160,7 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
                   <Button
                     size="sm"
                     onClick={async () => {
-                      if (await patch({ notes: isBlankHtml(notes) ? null : notes })) setEditingNotes(false);
+                      if (await patch({ notes: isBlankHtml(notes) ? "" : notes })) setEditingNotes(false);
                     }}
                   >
                     Save notes
@@ -192,7 +196,7 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
           </dd>
           <dt className="pt-1 font-medium text-muted-foreground">Steps</dt>
           <dd>
-            <Subtasks todoId={todo.id} projectId={projectId} />
+            <Steps parent={{ kind: "todo", id: todo.id }} projectId={projectId} />
           </dd>
         </dl>
 

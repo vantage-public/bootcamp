@@ -1,0 +1,114 @@
+# Only its author (an event: whoever added it) or a project owner changes a message or an event
+# (validate hooks on table/message.yaml and table/event.yaml, lib/team.rhai editor_refusal).
+# To-dos and lists stay editable by the whole team, as in Basecamp.
+app: bootcamp
+table: message
+cases:
+  - name: a member can't edit someone else's message
+    as: member.ben
+    record: { subject: Budget check before launch }
+    patch: { subject: Changed by Ben }
+    expect: refused
+
+  - name: a member edits their own message
+    as: member.ben
+    record: { subject: Colour ideas for the homepage }
+    patch: { subject: Colour ideas for the home page }
+    expect: allowed
+
+  - name: an owner edits someone else's message
+    as: member.ada
+    record: { subject: Colour ideas for the homepage }
+    patch: { pinned: true }
+    expect: allowed
+
+  - name: a client can't edit the team's message
+    as: client.clara
+    record: { subject: Welcome to the bakery project }
+    patch: { subject: Changed by Clara }
+    expect: refused
+
+  - name: the author can't hand a message to someone else
+    as: member.ben
+    record: { subject: Colour ideas for the homepage }
+    patch: { author: "person:ada" }
+    expect: refused
+
+  - name: the author can't change "Visible to clients" directly (set_client_visible does)
+    as: member.ben
+    record: { subject: Colour ideas for the homepage }
+    patch: { client_visible: false }
+    expect: refused
+
+  - name: an owner can't change "Visible to clients" directly either
+    as: member.ada
+    record: { subject: Budget check before launch }
+    patch: { client_visible: true }
+    expect: refused
+
+  - name: a message can't move to another project
+    as: member.ada
+    record: { subject: Budget check before launch }
+    patch: { project: "project:hiring" }
+    expect: refused
+
+  - name: a member can't change Ada's message's author
+    as: member.ben
+    record: { subject: Budget check before launch }
+    patch: { author: "person:ben" }
+    expect: refused
+
+  - name: a member can't flip Ada's message's client setting
+    as: member.ben
+    record: { subject: Budget check before launch }
+    patch: { client_visible: true }
+    expect: refused
+
+  - name: an event's creator can't change "Visible to clients" directly
+    as: member.ben
+    table: event
+    record: { title: Team retro }
+    patch: { client_visible: true }
+    expect: refused
+
+  - name: an event's creator can't be changed
+    as: member.ada
+    table: event
+    record: { title: Team retro }
+    patch: { created_by: "person:ada" }
+    expect: refused
+
+  - name: a member can't edit someone else's event
+    as: member.ben
+    table: event
+    record: { title: Design review with Clara }
+    patch: { title: Changed by Ben }
+    expect: refused
+
+  - name: a member edits the event they added
+    as: member.ben
+    table: event
+    record: { title: Team retro }
+    patch: { title: Team retrospective }
+    expect: allowed
+
+  - name: an owner edits someone else's event
+    as: member.ada
+    table: event
+    record: { title: Team retro }
+    patch: { title: Team retrospective }
+    expect: allowed
+
+  - name: a team member of another project can't edit its owner's event
+    as: mixed.dan
+    table: event
+    record: { title: First interviews }
+    patch: { title: Changed by Dan }
+    expect: refused
+
+  - name: any team member edits a to-do (as in Basecamp)
+    as: member.ben
+    table: todo
+    record: { title: Approve the menu page }
+    patch: { title: Approve the menu page (draft 2) }
+    expect: allowed

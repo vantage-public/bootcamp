@@ -14,7 +14,7 @@ import { EmptyState, ErrorNote, Loading } from "@/components/EmptyState";
 import { ChatLineRow } from "./ChatLine";
 import { Composer } from "./Composer";
 import { dayKey, dayLabel, toDate } from "./text";
-import { ensureMediaCookie } from "./media";
+import { ensureMediaCookie } from "@/lib/mediaCookie";
 
 const PAGE = 50;
 /** Lines by the same person within this many minutes share one header. */

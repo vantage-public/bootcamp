@@ -13,6 +13,7 @@
 - Tried: two `access_test_run` calls in a row, then `run_data_script`.
 - Happened: from then on `run_data_script` answered "no project is open yet", `list_models` returned `[]`, and saved YAML stopped reloading (`api_status` `last_reload` stayed at the time before the run). `ui_tree`, `test_run` and `access_test_run` kept working.
 - Workaround: none from the agent side; reopen the project.
+- Seen again 2026-12-14 at 10:38 and 10:50 (polish pass): `run_data_script` answered "no project is open yet" after each `access_test_run`; at 10:42 it worked again for a while. Saved YAML kept reloading this time (`api_status` `last_reload` moved).
 
 ## Inserted ids come back without their table
 
@@ -69,6 +70,7 @@
 - Tried: `patch:` / `delete:` cases as a member; refused and allowed both.
 - Happened: every such case is red and the run dirty: "`chat_line` record `chat_line:c1` isn't as it was after the revert", though the stored row reads back unchanged.
 - Workaround: the chat author rule is checked live over the API (refused patch and delete of someone else's line, allowed patch of one's own); the access test keeps only an insert case.
+- Same on `upload` (2026-12-14, tests/access/docs.yaml): two refused patches of `upload:palette` (`uploaded_by`) came back `refused` but the run was marked dirty ("isn't as it was after the revert"). The cases were taken out of the file.
 
 ## cmd tables can't be limited to a role in an API
 
@@ -97,6 +99,14 @@
 - Tried: that patch through `@vantage-ui/client` 0.7.4 on the `events` entity (field `notes` is `option<string>` in SurrealDB).
 - Happened: refused, "Couldn't coerce value for field `notes` … Expected `none | string` but found `NULL`" (API feed, 2026-12-14 10:25). SurrealDB wants NONE for an absent value; the null travels as NULL.
 - Workaround: write "" for text; an event with no end is saved with end = start and every view reads that as "no end"; a message's category can be changed but not removed. Writing a JSON null to an `option<…>` field as NONE would fix it (the to-do page's "clear notes" patch has the same problem).
+- Narrowed 2026-12-14 (polish pass): only text fields fail. A null on `option<datetime>` (event `ends_at`, card `due_on`) and `option<record<…>>` (message `category`) lands, from the web client and from a table write alike; a null on `option<string>` (`todo.notes`, `event.notes`) is refused with the NULL error. So ends and categories are now cleared with null, and the to-do and event `normalise` hooks turn a cleared `notes` into "" (`if op != "insert" && record.notes == () && stored.notes != () { record.notes = ""; }`), so any client's null works there too. The fix wanted is still NONE for a null on an optional text field.
+
+## Dotted columns stay stale after a patch changes the link
+
+- Wanted: a message page showing its new category right after an edit changes or clears it.
+- Tried: `message.patch({ category: "message_category:idea" })` (and `category: null`) through `@vantage-ui/client` 0.7.4, with the message's record open on the page.
+- Happened: `category` updates live, but `category.name` and `category.emoji` (dotted columns over it) keep the old category's values until the page reloads; after clearing, the old name stays. Seen in the browser on 2026-12-14.
+- Workaround: the label looks the category up by `category.id` in the instant category list. Re-reading the dotted columns of a changed link in the change feed would fix it for every item (a to-do moved to another list keeps its old `todolist.name` the same way, not checked).
 
 ## `presign_put` can't run in an `atomic:` action
 

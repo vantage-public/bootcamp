@@ -22,6 +22,10 @@ export const paths = {
   newEvent: (project: string, date?: string) => `/projects/${idKey(project)}/calendar/new${date ? `?date=${date}` : ""}`,
   event: (project: string, event: string) => `/projects/${idKey(project)}/calendar/${idKey(event)}`,
   editEvent: (project: string, event: string) => `/projects/${idKey(project)}/calendar/${idKey(event)}/edit`,
+  card: (project: string, card: string) => `/projects/${idKey(project)}/cards/${idKey(card)}`,
+  doc: (project: string, doc: string) => `/projects/${idKey(project)}/docs/docs/${idKey(doc)}`,
+  /** A file (an `upload` row): the key matches the table name so itemPath() finds it. */
+  upload: (project: string, upload: string) => `/projects/${idKey(project)}/docs/files/${idKey(upload)}`,
   myTasks: () => "/my/tasks",
   myEvents: () => "/my/events",
   myBookmarks: () => "/my/bookmarks",

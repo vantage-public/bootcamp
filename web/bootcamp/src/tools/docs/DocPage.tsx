@@ -23,6 +23,7 @@ import { Boosts } from "@/components/Boosts";
 import { Avatar } from "@/components/Avatar";
 import { docsPaths, useFolderTree } from "./data";
 import { ItemActions } from "./ItemActions";
+import { BookmarkButton } from "@/components/BookmarkButton";
 
 type Tree = ReturnType<typeof useFolderTree>;
 
@@ -78,7 +79,12 @@ const DocDetail = observer(function DocDetail({ doc, crumbs, tree }: { doc: Docs
   }
 
   return (
-    <PageCard crumbs={crumbs} actions={team ? <ItemActions item={{ kind: "doc", row: doc }} tree={tree} onDeleted={() => navigate(docsPaths.folder(projectId, doc.folder.id ?? "", tree.root?.id))} /> : undefined}>
+    <PageCard crumbs={crumbs} actions={
+        <>
+          <BookmarkButton kind="doc" item={doc.id} title={doc.title} />
+          {team && <ItemActions item={{ kind: "doc", row: doc }} tree={tree} onDeleted={() => navigate(docsPaths.folder(projectId, doc.folder.id ?? "", tree.root?.id))} />}
+        </>
+      }>
       <article className="mx-auto max-w-3xl">
         {editing ? (
           <div className="flex flex-col gap-3">

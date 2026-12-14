@@ -67,7 +67,8 @@ upper bounds.
 
 - Next month / previous month: one new set of 4 (events, participants, to-dos, steps) per range.
 - The project page opened every tile's queries twice in one load (the whole page mounted twice:
-  memberships, stars, every tile, activity). Not in these tools; reported to the lead.
+  memberships, stars, every tile, activity). Not in these tools; reported to the lead. Re-checked
+  by the polish pass (below): no longer seen.
 
 ### Card table, Docs & Files (implementer D, 2026-12-14)
 
@@ -106,3 +107,29 @@ count since the last read. Server times from `query_stats` (busy server, others 
     (row there, bytes not yet) now retries at most 4 times, in docs and in chat.
   - Not reproduced on demand, so the loop's trigger isn't pinned down: a Vantage-side
     re-evaluation of live `uploads` lists after a write (FEEDBACK.md).
+
+### Polish pass (2026-12-14, after D finished)
+
+Same method: WebSocket frames each screen sends after a full load (hello left out), counted in the
+browser as Ada in the bakery, plus a Home-to-project SPA visit, Dan in Spring hiring (team) and
+Dan in the bakery (client). "Shell" is the 4 the shell opens plus memberships, project and the
+notifications count since the last read (7).
+
+| screen | queries on open | repeats | last frame after load | changed |
+|---|---|---|---|---|
+| Home | 9 (shell 4 + projects, memberships, stars, activity 15, unread count) | none | 306 ms | - |
+| Project page | 7 + 11 (stars, pinned 2, latest 4, lists 6, docs 4, files 6, this month, next 3, card columns, chat 5, activity 20) | none | 214 ms | the double mount is gone: every query once, no close/reopen, also as Dan (team and client: card and chat tiles left out for the client) and on SPA from Home (11: the project and stars are kept) |
+| To-dos | 7 + 3 (lists, open to-dos, assignees) | none | 272 ms | - |
+| Message Board | 7 + 2 (pinned, the rest) | none | 207 ms | - |
+| Calendar | 7 + 4 (events, participants, dated to-dos, dated steps) | none | 193 ms | - |
+| Chat | 7 + 2 (window 50, boosts of the lines shown) | none | 241 ms | - |
+| To-do, message, event, card, doc, file pages | + the shared bookmarks collection (one query for every BookmarkButton on screen) | none | | BookmarkButton mounted |
+
+- No code change was needed for the double mount: it was not reproducible after the role is read
+  from the project's memberships list (01b) and D's fixes; ProjectLayout renders once.
+- Server side at 10:41 (D testing uploads at the same time): 259 queries/s overall, of which
+  `upload` 9,486 a minute (8,398 gets after 42 watch events, about 200 gets per change), `activity`
+  4,578, `chat_line` 1,171, while only 18 frames came from the screens measured here. Same
+  re-evaluation as the upload note above; it fades when the writes stop.
+- Message category label reads the instant category list by the link (no extra query), because
+  dotted columns stay stale after an edit changes the link (FEEDBACK.md).

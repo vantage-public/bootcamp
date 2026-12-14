@@ -118,9 +118,10 @@ const EventForm = observer(function EventForm({ event, participants }: { event?:
       navigate(paths.event(projectId, (r.value as { event: string }).event));
       return;
     }
-    // A patch can't clear an optional SurrealDB field (null is refused, FEEDBACK.md): no end is
-    // written as end = start, which every view reads as "no end"; empty notes as "".
-    const r = await event.patch({ title: t, starts_at: when.starts_at, ends_at: when.ends_at ?? when.starts_at, all_day: allDay, notes: html });
+    // No end is null (a datetime takes it); empty notes are "" (the event hook also turns a null
+    // there into "", since SurrealDB refuses NULL in an optional text field). Events saved
+    // earlier with end = start still read as "no end".
+    const r = await event.patch({ title: t, starts_at: when.starts_at, ends_at: when.ends_at ?? null, all_day: allDay, notes: html });
     if (!r.ok) {
       setBusy(false);
       return setError(errorText(r.error));

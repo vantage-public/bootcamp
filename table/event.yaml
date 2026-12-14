@@ -23,6 +23,16 @@ references:
   participants: { table: event_participant, kind: has_many, foreign_key: event }
   comments: { table: comment, kind: has_many, foreign_key: event }
   boosts: { table: boost, kind: has_many, foreign_key: event }
+invariants:
+  # As for messages: "Visible to clients" changes only through set_client_visible (comments,
+  # boosts and activity follow). Who may edit at all is the validate hook.
+  id:
+    script: |
+      table.before_update(|record, stored| {
+        if record.client_visible != stored.client_visible { throw "Change who sees it with the \"Visible to clients\" switch"; }
+      });
+    exceptions:
+      - { type: action, name: set_client_visible }
 hook:
   normalise: |
     if op == "insert" {
@@ -30,6 +40,9 @@ hook:
       if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
     }
     if record.notes != () { record.notes = html::sanitize(record.notes); }
+    // Clearing the notes: SurrealDB refuses a NULL in an option<string> field, so a patch with
+    // null is stored as "" (read as no notes). ends_at (a datetime) takes null as it is.
+    if op != "insert" && record.notes == () && stored.notes != () { record.notes = ""; }
     record
   before_insert: |
     // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
@@ -39,3 +52,11 @@ hook:
       if why != () { throw why; }
     }
     record
+  validate: |
+    // Only whoever added it or a project owner changes an event (lib/team.rhai). Participants,
+    // comments, boosts and bookmarks have rules of their own.
+    if op != "insert" {
+      import "team" as team;
+      let why = team::editor_refusal(table("membership"), table("person"), session, stored, record, "created_by", "an event");
+      if why != () { throw why; }
+    }

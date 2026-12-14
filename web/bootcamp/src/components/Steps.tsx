@@ -1,27 +1,34 @@
+// The steps of a to-do or a card: tick, rename, assign one person, due date, delete; add at the
+// end. One query per item (its steps, by position).
+//
+//   <Steps parent={{ kind: "todo", id: todo.id }} projectId={projectId} />
+//   <Steps parent={{ kind: "card", id: card.id }} projectId={projectId} membersOnly />
+//
+// `membersOnly` limits the assignee picker to the team (cards are team-only).
 import { useState } from "react";
 import { observer, useCollection } from "@vantage-ui/client/react";
 import { toast } from "sonner";
 import { Plus, X } from "lucide-react";
-import type { CardSteps as StepRowT } from "@/vantage.gen";
+import type { CardSteps, TodoSteps } from "@/vantage.gen";
 import { useDb } from "@/lib/db";
 import { usePeople, personOrName } from "@/lib/people";
 import { errorText } from "@/lib/actions";
 import { cn } from "@/lib/utils";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { PersonPicker } from "@/components/PersonPicker";
-import { DatePicker } from "@/components/DatePicker";
-import { PersonChip } from "@/components/Avatar";
-import { DueBadge } from "../todos/TodoRow";
+import { DueBadge } from "@/tools/todos/TodoRow";
+import { Checkbox } from "./ui/checkbox";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { PersonPicker } from "./PersonPicker";
+import { DatePicker } from "./DatePicker";
+import { PersonChip } from "./Avatar";
 
-// The same screen as a to-do's Subtasks (tools/todos/Subtasks.tsx) over card_steps. A shared
-// steps component taking the entity would replace both; that needs the to-dos folder too.
+export type StepParent = { kind: "todo"; id: string } | { kind: "card"; id: string };
+type Step = TodoSteps | CardSteps;
+type StepFields = { title?: string; done?: boolean; assignee?: string | null; due_on?: string | null };
 
-/** A card's steps: tick, rename, assign one person, due date, delete; add at the end. */
-export const CardStepsList = observer(function CardStepsList({ cardId, projectId }: { cardId: string; projectId: string }) {
+export const Steps = observer(function Steps({ parent, projectId, membersOnly }: { parent: StepParent; projectId: string; membersOnly?: boolean }) {
   const db = useDb();
-  const { items } = useCollection(db.card_steps.where({ card: cardId }).sort("position", "asc"));
+  const { items } = useCollection<Step>(parent.kind === "todo" ? db.todo_steps.where({ todo: parent.id }).sort("position", "asc") : db.card_steps.where({ card: parent.id }).sort("position", "asc"));
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const [assignee, setAssignee] = useState<string[]>([]);
@@ -32,7 +39,8 @@ export const CardStepsList = observer(function CardStepsList({ cardId, projectId
     if (!title.trim()) return;
     setBusy(true);
     const position = (items[items.length - 1]?.position ?? 0) + 1;
-    const r = await db.card_steps.create({ card: cardId, title: title.trim(), position, done: false, assignee: assignee[0] ?? null, due_on: due });
+    const fields = { title: title.trim(), position, done: false, assignee: assignee[0] ?? null, due_on: due };
+    const r = parent.kind === "todo" ? await db.todo_steps.create({ todo: parent.id, ...fields }) : await db.card_steps.create({ card: parent.id, ...fields });
     setBusy(false);
     if (!r.ok) return toast.error(errorText(r.error));
     setTitle("");
@@ -43,7 +51,7 @@ export const CardStepsList = observer(function CardStepsList({ cardId, projectId
   return (
     <div className="flex flex-col gap-1">
       {items.map((s) => (
-        <StepRow key={s.id} step={s} projectId={projectId} />
+        <StepRow key={s.id} step={s} projectId={projectId} membersOnly={membersOnly} />
       ))}
       {adding ? (
         <form
@@ -56,7 +64,7 @@ export const CardStepsList = observer(function CardStepsList({ cardId, projectId
           <Input autoFocus placeholder="Describe this step…" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setAdding(false)} />
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-56">
-              <PersonPicker projectId={projectId} value={assignee} onChange={setAssignee} single membersOnly placeholder="Assign someone…" />
+              <PersonPicker projectId={projectId} value={assignee} onChange={setAssignee} single membersOnly={membersOnly} placeholder="Assign someone…" />
             </div>
             <DatePicker value={due} onChange={setDue} placeholder="Due date…" />
             <Button size="sm" type="submit" disabled={busy || !title.trim()}>
@@ -76,14 +84,14 @@ export const CardStepsList = observer(function CardStepsList({ cardId, projectId
   );
 });
 
-const StepRow = observer(function StepRow({ step, projectId }: { step: StepRowT; projectId: string }) {
+const StepRow = observer(function StepRow({ step, projectId, membersOnly }: { step: Step; projectId: string; membersOnly?: boolean }) {
   const { byId } = usePeople();
   const who = personOrName(byId, step.assignee.id, step["assignee.name"]);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(step.title ?? "");
 
-  async function save(fields: Parameters<StepRowT["patch"]>[0]) {
-    const r = await step.patch(fields);
+  async function save(fields: StepFields) {
+    const r = await (step as TodoSteps).patch(fields);
     if (!r.ok) toast.error(errorText(r.error));
   }
 
@@ -113,7 +121,7 @@ const StepRow = observer(function StepRow({ step, projectId }: { step: StepRowT;
           {step.title}
         </button>
       )}
-      <PersonPicker projectId={projectId} value={step.assignee.id ? [step.assignee.id] : []} onChange={(ids) => void save({ assignee: ids[0] ?? null })} single membersOnly>
+      <PersonPicker projectId={projectId} value={step.assignee.id ? [step.assignee.id] : []} onChange={(ids) => void save({ assignee: ids[0] ?? null })} single membersOnly={membersOnly}>
         <button type="button" className="rounded-full text-xs text-muted-foreground hover:bg-accent">
           {who ? <PersonChip person={who} /> : <span className="px-2 opacity-0 group-hover/step:opacity-100">Assign</span>}
         </button>

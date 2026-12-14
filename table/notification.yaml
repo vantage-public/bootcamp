@@ -30,14 +30,17 @@ deny:
   actions: [insert, update, delete, delete_all, import]
 invariants:
   # Lines by others on my items. `P` is the caller as a record; each item kind lists what makes
-  # it "mine": I made it, I'm assigned to it or take part in it, or I commented on it.
+  # it "mine": I made it, I'm assigned to it or take part in it, or I commented on it (then
+  # without its "created" line).
   actor:
     script: |
       let key = session.person;
       let i = key.index_of(":");
       if i >= 0 { key = key.sub_string(i + 1); }
       let p = "type::record('person', {})";
-      let commented = |col| `${col} IN (SELECT VALUE ${col} FROM comment WHERE author = ${p} AND ${col} != NONE)`;
+      // Commenting on an item notifies me of what happens next, not of the item's own "created"
+      // line (I saw the item when I commented). Assigned people and participants keep it.
+      let commented = |col| `(verb != 'created' AND ${col} IN (SELECT VALUE ${col} FROM comment WHERE author = ${p} AND ${col} != NONE))`;
       let parts = [
         `(todo != NONE AND (todo.created_by = ${p} OR todo IN (SELECT VALUE todo FROM todo_assignee WHERE person = ${p}) OR ${commented.call("todo")}))`,
         `(message != NONE AND (message.author = ${p} OR ${commented.call("message")}))`,

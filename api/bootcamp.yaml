@@ -86,6 +86,9 @@ entities:
     # Posting (post_message) and deleting (delete_message) are actions: an activity line, and
     # the comments, boosts and bookmarks that go with it.
     deny: { actions: [insert, delete] }
+    # project and author never change; "Visible to clients" changes only through
+    # set_client_visible (its comments, boosts and activity follow).
+    writable: [subject, body, category, pinned]
     params:
       columns: [project, subject, body, category, category.name, category.emoji, pinned, author, author.name, created_at, client_visible, basecamp_id, comment_count]
       filter: [project, subject, category, pinned, author, client_visible, basecamp_id]
@@ -96,6 +99,8 @@ entities:
     observe: event
     # Adding (add_event) and deleting (delete_event) are actions, as for messages.
     deny: { actions: [insert, delete] }
+    # As for messages: project and created_by never change, client_visible through set_client_visible.
+    writable: [title, starts_at, ends_at, all_day, notes]
     params:
       columns: [project, project.name, title, starts_at, ends_at, until, all_day, notes, client_visible, created_by, created_by.name, created_at, basecamp_id, comment_count]
       filter: [project, title, starts_at, ends_at, until, client_visible, basecamp_id]

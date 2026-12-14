@@ -79,9 +79,8 @@ const MessageForm = observer(function MessageForm({ message }: { message?: Messa
       navigate(paths.message(projectId, (r.value as { message: string }).message));
       return;
     }
-    // A patch can't clear an optional SurrealDB field (null is refused, FEEDBACK.md): an empty
-    // body is written as "", and a category can be changed but not removed (no "None" chip).
-    const r = await message.patch({ subject: s, body: html, ...(category ? { category } : {}), pinned });
+    // An empty body is written as ""; "None" clears the category (null, which a record link takes).
+    const r = await message.patch({ subject: s, body: html, category: category ?? null, pinned });
     if (!r.ok) {
       setBusy(false);
       return setError(errorText(r.error));
@@ -110,11 +109,9 @@ const MessageForm = observer(function MessageForm({ message }: { message?: Messa
       <h1 className="sr-only">{message ? "Edit message" : "New message"}</h1>
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Category">
         <span className="mr-1 self-center text-sm text-muted-foreground">Category</span>
-        {!message?.category.id && (
-          <CategoryChip on={category === null} onClick={() => setCategory(null)}>
-            None
-          </CategoryChip>
-        )}
+        <CategoryChip on={category === null} onClick={() => setCategory(null)}>
+          None
+        </CategoryChip>
         {categories.items.map((c) => (
           <CategoryChip key={c.id} on={category === c.id} onClick={() => setCategory(c.id)}>
             {c.emoji && <span aria-hidden>{c.emoji}</span>} {c.name}
