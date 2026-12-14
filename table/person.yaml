@@ -35,6 +35,9 @@ invariants:
       - { type: action, name: invite_person }
       # sign_up runs signed out and writes memberships, which link to person.
       - { type: action, name: sign_up }
-      # move_from_basecamp finds a Basecamp item's people by Basecamp id or email among
-      # everyone, and creates the missing ones (no password) to add them to the project.
+      # accept_invitation (through lib/claim.rhai) reads, then deletes, the placeholder the
+      # invitation of its token names.
+      - { type: action, name: accept_invitation }
+      # move_from_basecamp finds a Basecamp item's people by Basecamp id among everyone (an email
+      # match counts only for the project's members), and creates the missing ones (no password).
       - { type: action, name: move_from_basecamp }

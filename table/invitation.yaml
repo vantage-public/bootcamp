@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# A pending invitation for an email that has no person yet. Signing up with that email, or
-# accepting it by token, turns it into a membership.
+# A pending invitation for an email that has no account yet. Only its secret token (the invite
+# link) turns it into a membership: sign_up with `invite_token`, or accept_invitation signed in.
+# The email alone claims nothing.
 datasource: bootcamp
 title: Invitation
 columns:
@@ -12,6 +13,10 @@ columns:
   token: { type: string, flags: [hidden] }
   invited_by: { type: string, label: Invited by, references: { table: person, kind: has_one, name: invited_by } }
   invited_by.name: { type: string, label: Invited by }
+  # The placeholder person (made by a move from Basecamp) this invitation hands over: accepting
+  # it with its token merges the placeholder's history into the account. Nothing else claims one.
+  person: { type: string, label: For, references: { table: person, kind: has_one, name: person } }
+  person.name: { type: string, label: For }
   created_at: { type: timestamp, time_precision: minutes, label: Sent }
   accepted_at: { type: timestamp, time_precision: minutes, label: Accepted }
 hook:

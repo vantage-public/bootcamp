@@ -25,3 +25,16 @@ hook:
     }
     if record.description != () { record.description = html::sanitize(record.description); }
     record
+  before_insert: |
+    // The project rule refuses a list in someone else's project; this gives the reason.
+    if session != () && session.person != () && record.project != ()
+      && table("membership").where("project", record.project).where("person", session.person).count() == 0 {
+      throw "You are not in this project";
+    }
+    // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
+    if record.client_visible != true {
+      import "team" as team;
+      let why = team::team_refusal(table("membership"), session, record.project, "Items hidden from clients");
+      if why != () { throw why; }
+    }
+    record

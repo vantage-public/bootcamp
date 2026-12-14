@@ -35,4 +35,10 @@ hook:
       let p = table("folder").get(record.folder);
       if p != () { record.project = p.project; }
     }
+    // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
+    if record.client_visible != true {
+      import "team" as team;
+      let why = team::team_refusal(table("membership"), session, record.project, "Items hidden from clients");
+      if why != () { throw why; }
+    }
     record

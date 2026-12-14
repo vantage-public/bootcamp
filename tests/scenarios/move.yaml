@@ -80,10 +80,12 @@ scenarios:
           - table("person").where("basecamp_id", 53700070).first().email == "pat@client.test"
           - bakery_members.where("role", "client").count() == 2
           - table("invitation").where("email", "pat@client.test").where("role", "client").count() == 1
+          # the invitation names the placeholder: only its token hands the rows over
+          - table("invitation").where("email", "pat@client.test").first().person == table("person").where("basecamp_id", 53700070).first().id
           - table("invitation").where("email", "basecamp-53700057@placeholder.invalid").count() == 0
           - moved_lines.count() == 1
           - moved_lines.first().subject_kind == "todo"
-        what_if: [move-again, trash-fails, client-moves, not-linked]
+        what_if: [move-again, trash-fails, client-moves, not-linked, email-of-a-stranger, client-without-email]
       - step: A second to-do of the same list joins that list and reuses the people
         stub:
           bc_trash: { status: trashed }
@@ -129,14 +131,18 @@ scenarios:
           - table("person").where("basecamp_id", 53700055).count() == 0
           - table("person").count() == 6
           - moved_lines.where("summary", "Moved Fix the RSS feed from Basecamp (added there by GitHub)").count() == 1
-      - step: The client signs up with their email and takes over the placeholder
+      - step: The client opens their invite link, signs up and takes over the placeholder
         as: { app: bootcamp }
+        before: |
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-invite-link-0001" });
         # The session table's expires_at is a database default (time::now() + 30d).
         db: |
           db.ensures("session", |s, id| {
             if s != () && s.expires_at == () { set("session", id, #{ expires_at: "2027-01-13T10:00:00Z" }); }
           });
-        do: { action: sign_up, args: { name: "Pat Lind", email: "pat@client.test", password: "long-enough-1" } }
+        do: { action: sign_up, args: { name: "Pat Lind", email: "pat@client.test", password: "long-enough-1", invite_token: "pat-invite-link-0001" } }
+        what_if: [sign-up-without-the-link, sign-up-with-a-used-link]
         assert:
           # (In a test the identity table `account` is a store of its own, so the new account is
           # checked through what links to it; live, person and account are the same rows.)
@@ -147,6 +153,64 @@ scenarios:
           - bakery_members.where("person", result.person.sub_string(7)).count() == 1
           - table("boost").where("basecamp_id", 695128594).first().author == result.person.sub_string(7)
           - table("invitation").where("email", "pat@client.test").first().accepted_at != ()
+
+  sign-up-without-the-link:
+    steps:
+      # Live, the email stays the placeholder's (UNIQUE), so this sign-up is refused with "That
+      # email can't be used"; in a test the identity table is a store of its own, so it goes
+      # through, and shows that the typed email alone hands nothing over.
+      - step: Signing up with the client's email but no invite link claims nothing
+        do: { action: sign_up, args: { name: "Mallory", email: "pat@client.test", password: "long-enough-1" } }
+        assert:
+          - result.kind == "member"
+          - result.projects == 0
+          - table("person").where("basecamp_id", 53700070).first().placeholder == true
+          - table("invitation").where("email", "pat@client.test").first().accepted_at == ()
+          - bakery_members.where("person", result.person.sub_string(7)).count() == 0
+
+  sign-up-with-a-used-link:
+    steps:
+      - step: An invite link that was already used signs nobody up
+        before: |
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-invite-link-0001", accepted_at: "2026-12-14T09:00:00Z" });
+        fails: "doesn't work any more"
+
+  email-of-a-stranger:
+    steps:
+      - step: A Basecamp person whose email belongs to someone outside the project becomes a placeholder
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+          table("person").insert(#{ id: "person:dora", name: "Dora Vale", email: "pat@client.test", kind: "member" });
+        assert:
+          - table("person").get("person:dora").basecamp_id == ()
+          - table("person").where("basecamp_id", 53700070).first().placeholder == true
+          - table("person").where("basecamp_id", 53700070).first().email == "basecamp-53700070@placeholder.invalid"
+          - bakery_members.where("person", "person:dora").count() == 0
+          # a synthetic address gets no invitation
+          - table("invitation").where("role", "client").count() == 0
+
+  client-without-email:
+    steps:
+      - step: A Basecamp client without an email gets a membership but no invitation
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700071, name: "Quinn Client", email: null, kind: User, client: true }]
+            data:
+              id: 10603036252
+              title: "Record"
+              creator: { id: 53700071 }
+              completed: false
+              assignees: []
+              steps: []
+              comments: []
+              boosts: []
+              list: { id: 10603036209, title: "Listener questions" }
+        assert:
+          - table("person").where("basecamp_id", 53700071).first().email == "basecamp-53700071@placeholder.invalid"
+          - bakery_members.where("role", "client").count() == 2
+          - table("invitation").count() == 0
 
   move-again:
     steps:

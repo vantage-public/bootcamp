@@ -33,12 +33,15 @@ invariants:
       table.with_condition(surreal::expr("id IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}))", [key]));
     exceptions:
       # sign_up (signed out) and accept_invitation join the project of an invitation before the
-      # person is a member; they find the invitation by email or token only.
+      # person is a member; they find the invitation by its token only.
       - { type: action, name: sign_up }
       - { type: action, name: accept_invitation }
       # create_project writes a project before its owner's membership exists (SurrealDB checks
       # the subquery rule on each write, not at commit). The body makes the caller the owner.
       - { type: action, name: create_project }
+      # link_basecamp_project checks that no other project (seen or not) has the twin; its body
+      # first checks the caller owns the project, through membership (whose rule stays).
+      - { type: action, name: link_basecamp_project }
 hook:
   normalise: |
     if op == "insert" {

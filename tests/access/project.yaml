@@ -6,9 +6,14 @@ cases:
     as: nobody.wrong_password
     expect: { sign_in: refused }
 
-  - name: members see both projects they are in
-    as: member.*
+  - name: a member sees both projects they are in
+    as: member.ben
     list: { count: 2 }
+
+  # Ada also owns the projects moved in from the test Basecamp account.
+  - name: an owner sees at least both demo projects
+    as: member.ada
+    list: { count: { min: 2 } }
 
   - name: a client sees only the project they were invited to
     as: client.clara
@@ -31,15 +36,16 @@ cases:
     patch: { name: Taken over }
     expect: refused
 
+  # Ada, Ben, Dan and Clara herself (Dan is a client of the bakery too).
   - name: memberships of other projects stay hidden from a client
     as: client.clara
     table: membership
-    list: { count: 3 }
+    list: { count: 4 }
 
   - name: a client sees only the people of their project
     as: client.clara
     table: person
-    list: { count: 3 }
+    list: { count: 4 }
 
   - name: a client can't add a to-do list to a project they are not in
     as: client.clara

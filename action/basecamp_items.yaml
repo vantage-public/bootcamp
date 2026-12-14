@@ -23,6 +23,7 @@ body: |
     let mine = table("membership").where("project", args.project).where("person", session.person).first();
     if mine == () || mine.role == "client" { fail("Only the project's team can move items from Basecamp"); }
   }
+  // Only a twin its owners linked (link_basecamp_project) is read.
   if project.basecamp_id == () { fail("Link this project to its Basecamp project first"); }
   let pid = `${project.id}`;
   if !pid.contains(":") { pid = `project:${pid}`; }

@@ -7,8 +7,8 @@ the bottom.
 |---|---|---|---|---|---|---|
 | Talk to Basecamp (token, User-Agent, Link pages, 429 wait, 401 refresh + write-back) | | scripts/bc_cmd.py | .env | built | | tolerates the unquoted BASECAMP_USER_AGENT line; refresh tried against a copy of .env |
 | Basecamp datasource and read-only tables | | datasource/basecamp.yaml, table/bc_project, bc_item, bc_fetch, bc_download, bc_status | | built | | cmd type; no menu, no pages |
-| Pick the Basecamp twin (account projects + sample 49893941 by id) | API action basecamp_projects | action/basecamp_projects.yaml | | built | | each row says which Bootcamp project it is linked to |
-| Link / unlink a project | API action link_basecamp_project | action/link_basecamp_project.yaml | project.basecamp_id | built | | `basecamp_project_id: 0` unlinks; UNIQUE per twin |
+| Pick the Basecamp twin (account projects + sample 49893941 by id) | API action basecamp_projects | action/basecamp_projects.yaml | | built | | project owners only (refused live for Clara and Dan); each row says which visible project it is linked to |
+| Link / unlink a project (owners only; one Bootcamp project per twin) | API action link_basecamp_project | action/link_basecamp_project.yaml | project.basecamp_id | built | | `basecamp_project_id: 0` unlinks; checked over every project + UNIQUE index; non-owners refused live |
 | Not-yet-moved list per tool | API action basecamp_items | action/basecamp_items.yaml | | built | | active Basecamp items; `copied: true` = in Bootcamp, trash pending |
 | Move a to-do (steps, assignees, completion, comments + their boosts, boosts, its list) | API action move_from_basecamp tool=todo | action/move_from_basecamp.yaml | todo, todo_step, todo_assignee, todolist, comment, boost | built | move.yaml#move-a-todo | checked live |
 | Move a to-do list with all its to-dos | tool=todolist | same | same | built | move.yaml#move-a-list | checked live (4 to-dos, 2 done) |
@@ -19,11 +19,11 @@ the bottom.
 | Move a folder with its docs, files, sub-folders | tool=folder | same | folder, doc, upload | built | | checked live (Research + its doc) |
 | Move an upload with its bytes | tool=upload | same + bc_download | upload.file | built | move.yaml#move-files, #download-fails | 7535-byte AVIF stored live; placeholder workaround (FEEDBACK.md) |
 | Move a chat line (boosts) | tool=chat_line | same | chat_line, boost | partly | move.yaml#move-a-chat-line | copied, not trashed: Basecamp answers 403 to trashing chat lines |
-| People: by Basecamp id, then email; no email → basecamp-&lt;id&gt;@placeholder.invalid | | same | person | built | move.yaml#move-a-todo | person rule exception for move_from_basecamp |
-| Clients: kind client, client membership, invitation for their email | | same | person, membership, invitation | built | move.yaml#move-a-todo | no Basecamp client in the test data, so scenario only |
+| People: by Basecamp id, then email among the project's members only; no email → basecamp-&lt;id&gt;@placeholder.invalid | | same | person | built | move.yaml#move-a-todo, #email-of-a-stranger | person rule exception for move_from_basecamp |
+| Clients: kind client, client membership, invitation naming the placeholder (real email only) | | same | person, membership, invitation | built | move.yaml#move-a-todo, #client-without-email | no Basecamp client in the test data, so scenario only |
 | Team people: placeholder (no password, no membership) when nobody matches | | same | person.placeholder | built | move.yaml#move-a-todo | checked live (Annie, Cheryl); hidden from the `people` entity, names show through dotted columns |
 | Bots skipped; their items credited to the mover, name kept in the activity line | | same + bc_cmd.py is_bot | | built | move.yaml#move-a-todo (bot step) | |
-| Sign-up claims a placeholder with the same email | sign_up | action/sign_up.yaml | person, every link column | partly | move.yaml#move-a-todo (sign-up step) | new id, links moved over (Vantage can't keep the id: FEEDBACK.md); checked live with a probe row |
+| A placeholder is claimed only through the invite link that names it | sign_up, accept_invitation | lib/claim.rhai | person, every link column of that project | partly | move.yaml#move-a-todo (sign-up step), core.yaml#invite-a-placeholder | new id (FEEDBACK.md); only that project's rows move; checked live with a probe row (rows moved, Basecamp id kept, placeholder gone) |
 | Keep authors and dates | | same | | built | move.yaml | hooks fill only empty values |
 | One "moved" activity line per move | | same | activity | built | move.yaml | |
 | Trash in Basecamp after the copy; re-run only finishes (bytes, trash) | | same + bc_trash | | built | move.yaml#move-again, #trash-fails | |
@@ -35,7 +35,7 @@ the bottom.
 
 ## For the web panel ("Move from Basecamp")
 
-Every call is a project action over the `bootcamp` API (members and owners only):
+Every call is a project action over the `bootcamp` API (members and owners; linking: owners only):
 
 1. Not linked yet (`projects.basecamp_id` empty): `basecamp_projects()` → `{ projects: [{ id, name,
    description, status, url, linked_project, linked_project_name }] }`; then
