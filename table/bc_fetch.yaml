@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One Basecamp item in full, for a move: `data` holds the item with its steps, assignees,
+# comments (with their boosts), boosts, completion and parents (to-do list, card column,
+# folder path, category); `people` every person it names. Read as
+# table("bc_fetch").where("project_id", p).where("tool", t).where("id", i).first().
+# Only the bc_fetch action reads it, so scenario tests can stub that action.
+datasource: basecamp
+title: Basecamp item (full)
+columns:
+  id: { type: int, flags: [id] }
+  project_id: { type: int }
+  tool: { type: string }
+  data: { type: json }
+  people: { type: json }
+cmd:
+  rhai: |
+    let project = ();
+    let tool = ();
+    let id = ();
+    for c in conditions {
+      if c.field == "project_id" { project = c.value; }
+      if c.field == "tool" { tool = c.value; }
+      if c.field == "id" { id = c.value; }
+    }
+    if project == () || tool == () || id == () { return []; }
+    let out = run(["fetch", tool, project, id]);
+    if out.exit_code != 0 { throw out.stderr; }
+    parse_json(out.stdout)

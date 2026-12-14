@@ -189,7 +189,10 @@ entities:
       filter: [project, subject_kind]
       default_sort: -created_at
 
-actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment]
+actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment,
+  # Move from Basecamp (team only; each body refuses clients): pick a twin, list a tool's
+  # items still in Basecamp, move one.
+  basecamp_projects, link_basecamp_project, basecamp_items, move_from_basecamp]
 
 media:
   /media/uploads/: { table: upload, column: file, access: signed_in }
