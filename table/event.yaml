@@ -33,6 +33,16 @@ invariants:
       });
     exceptions:
       - { type: action, name: set_client_visible }
+  # The creator never changes (it decides who may edit and delete), except through the
+  # placeholder hand-over (lib/claim.rhai) run by accept_invitation and sign_up.
+  created_by:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.created_by}` != `${stored.created_by}` { throw "The creator of an event can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {

@@ -33,6 +33,16 @@ invariants:
       });
     exceptions:
       - { type: action, name: set_client_visible }
+  # The uploader never changes (it decides who may change and delete it), except through the
+  # placeholder hand-over (lib/claim.rhai) run by accept_invitation and sign_up.
+  uploaded_by:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.uploaded_by}` != `${stored.uploaded_by}` { throw "The uploader of a file can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {

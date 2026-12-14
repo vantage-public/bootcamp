@@ -95,6 +95,8 @@ scenarios:
           set("person", "person:pat", #{ name: "Pat Client", email: "pat@client.test", kind: "client", placeholder: true, basecamp_id: 53700070 });
           set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
           set("comment", "comment:pat1", #{ project: "project:bakery", todo: "todo:menu", author: "person:pat", body: "Looks good" });
+          set("message", "message:pat1", #{ project: "project:bakery", subject: "From the old board", author: "person:pat", client_visible: true });
+          set("doc", "doc:pat1", #{ project: "project:bakery", title: "Old notes", author: "person:pat", client_visible: true });
         do: { action: invite_person, args: { project: $bakery, email: "Pat@Client.test", role: client } }
         assert:
           - result.result == "invited"
@@ -114,6 +116,9 @@ scenarios:
         assert:
           - result.project == "project:bakery"
           - table("comment").get("comment:pat1").author == "person:clara"
+          # the author rules (table invariants) let the hand-over, and only it, move these
+          - table("message").get("message:pat1").author == "person:clara"
+          - table("doc").get("doc:pat1").author == "person:clara"
           - table("person").get("person:pat") == ()
           - table("person").get("person:clara").basecamp_id == 53700070
           # Clara was already a client of the bakery: Pat's membership is dropped, not doubled

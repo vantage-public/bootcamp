@@ -1,6 +1,11 @@
 import { useState } from "react";
-import { Check, Copy, UserPlus } from "lucide-react";
+import { Check, Copy, Link2, UserPlus, X } from "lucide-react";
+import { observer, useCollection } from "@vantage-ui/client/react";
+import { toast } from "sonner";
 import { runAction, type ActionResults } from "@/lib/actions";
+import { useDb } from "@/lib/db";
+import { formatWhen } from "@/lib/format";
+import { useMe } from "@/lib/session";
 import { useProject } from "@/lib/project";
 import { inviteLink } from "@/lib/paths";
 import { cn } from "@/lib/utils";
@@ -160,8 +165,102 @@ export function InviteDialog({ projectId, projectName }: { projectId: string; pr
             </Button>
           </DialogFooter>
         </form>
+        <PendingInvitations projectId={projectId} myRole={myRole} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * Invitations of this project nobody has accepted yet (the dialog is for the team only, and the
+ * `invitations` entity shows them to the project's owners and members only). "Link" asks
+ * invite_person again for the same email and role, so the link comes back under the same rules as
+ * a new invite (owners always; members for member and client invitations naming no placeholder).
+ * "Withdraw" runs revoke_invitation: offered to its sender and the project's owners.
+ */
+const PendingInvitations = observer(function PendingInvitations({ projectId, myRole }: { projectId: string; myRole: string | null }) {
+  const db = useDb();
+  const me = useMe();
+  const invites = useCollection(db.invitations.where({ project: projectId }).sort("created_at", "desc"));
+  const open = invites.items.filter((i) => !i.accepted_at);
+  const [links, setLinks] = useState<Record<string, { token?: string; note?: string }>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  if (!open.length) return null;
+
+  async function showLink(id: string, email: string, role: Role) {
+    setBusy(id);
+    const r = await runAction("invite_person", { project: projectId, email, role });
+    setBusy(null);
+    if (!r.ok) return setLinks((l) => ({ ...l, [id]: { note: r.error } }));
+    if (r.value.token) return setLinks((l) => ({ ...l, [id]: { token: r.value.token } }));
+    const note = r.value.result === "already_invited" ? "Ask whoever invited them, or a project owner, for the link." : RESULT_TEXT[r.value.result];
+    setLinks((l) => ({ ...l, [id]: { note } }));
+  }
+
+  async function withdraw(id: string, email: string) {
+    if (!window.confirm(`Withdraw the invitation for ${email}? Its link stops working.`)) return;
+    setBusy(id);
+    const r = await runAction("revoke_invitation", { invitation: id });
+    setBusy(null);
+    if (!r.ok) toast.error(r.error);
+    else toast.success(`Invitation for ${email} withdrawn`);
+  }
+
+  return (
+    <section className="mt-2 border-t pt-3" aria-labelledby="pending-invitations">
+      <h3 id="pending-invitations" className="mb-2 text-sm font-medium">
+        Pending invitations ({open.length})
+      </h3>
+      <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto">
+        {open.map((inv) => {
+          const role = (inv.role ?? "member") as Role;
+          const mine = inv.invited_by.id === me.id;
+          const link = links[inv.id];
+          return (
+            <li key={inv.id} className="rounded-md border p-2 text-sm">
+              <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{inv.email}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {ROLE_TEXT[role].name} · invited by {mine ? "you" : (inv["invited_by.name"] ?? "someone")} · {formatWhen(inv.created_at)}
+                  </div>
+                </div>
+                <Button type="button" size="sm" variant="ghost" disabled={busy === inv.id} onClick={() => void showLink(inv.id, inv.email ?? "", role)}>
+                  <Link2 /> Link
+                </Button>
+                {(mine || myRole === "owner") && (
+                  <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={busy === inv.id} onClick={() => void withdraw(inv.id, inv.email ?? "")}>
+                    <X /> Withdraw
+                  </Button>
+                )}
+              </div>
+              {link?.token && <CopyLink token={link.token} />}
+              {link?.note && <p className="mt-1 text-xs text-muted-foreground">{link.note}</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+});
+
+function CopyLink({ token }: { token: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-2 flex gap-1.5">
+      <Input readOnly value={inviteLink(token)} className="h-7 font-mono text-xs" onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={async () => {
+          await navigator.clipboard.writeText(inviteLink(token));
+          setCopied(true);
+        }}
+      >
+        {copied ? <Check /> : <Copy />} {copied ? "Copied" : "Copy"}
+      </Button>
+    </div>
   );
 }
 

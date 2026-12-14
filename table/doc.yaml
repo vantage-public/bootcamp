@@ -30,6 +30,16 @@ invariants:
       });
     exceptions:
       - { type: action, name: set_client_visible }
+  # The author never changes (it decides who may change and delete it), except through the
+  # placeholder hand-over (lib/claim.rhai) run by accept_invitation and sign_up.
+  author:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.author}` != `${stored.author}` { throw "The author of a doc can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {

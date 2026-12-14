@@ -133,3 +133,36 @@ notifications count since the last read (7).
   re-evaluation as the upload note above; it fades when the writes stop.
 - Message category label reads the instant category list by the link (no extra query), because
   dotted columns stay stale after an edit changes the link (FEEDBACK.md).
+
+### The `upload` lookups per change (final-fixes pass, 2026-12-14 10:56-11:10)
+
+Measured with `query_log` on, `query_stats`, the `api:bootcamp` debug feed and one controlled
+write at a time (`table("upload").patch(...)` from `run_data_script`), on the seed data (3-4
+uploads), with known sessions open (an Ada tab left by an earlier implementer, then Ben in a
+fresh browser context).
+
+| state | one write to `upload` causes | idle |
+|---|---|---|
+| before: Ada on the project page (Docs tile) + an Ada session holding the entity | 3 watch events, 9 gets (3 rows Ada can see x 3 events), 4 windows: 16 queries | 0 upload queries; `session` + `account` gets every ~15 s per connection (0.3/s) |
+| 4 uploads visible | 12 gets (4 x 3) | same |
+| Ada + Ben (file page), 4 rows each | 3 watch events, 20 gets, 2 windows | same |
+| after the two leftover tabs of earlier implementers were closed | 2 watch events, 8 gets (Ada's entity window was still held by a remaining client) | same |
+
+- Cause: the server, not the app. A principal's first collection of an entity also opens an
+  entity-wide window for that principal (`… FROM upload WHERE <rules> LIMIT 100`, no filter);
+  every watch event then re-reads each row of each such window by id. Gets per write = watch
+  events x rows each principal sees, summed over principals; about 60 files and 3-4 sessions give
+  the ~200 per change measured during D's upload tests (8,398 gets after 42 watch events). The
+  same holds for `chat_line` and `activity`. Precise entry with numbers in FEEDBACK.md.
+- Ruled out: the `comment_count` rollup and the rule subqueries (they make each get ~3 ms, not
+  more frequent; tables without a rollup behave the same), an `upload` reference in another
+  table's hook (none reads `upload` on write), the media route (no media requests during the
+  writes), the client (the feed shows one `open_table` per screen; the extra window and the gets
+  appear with no client frame).
+- The 27-51 queries/s storm with no writes was not reproduced: a row inserted with bytes, a patch
+  and a delete each gave one short burst, then 0 upload queries.
+- App change: none possible in YAML; the leftover browser contexts of earlier implementers
+  (b2-ada, impl-e-ada) were closed, which removed one watcher. Keep test browsers closed after a
+  run: each open session multiplies the cost of every write.
+- Invite dialog's "Pending invitations": one `invitations` window (by project) while the dialog
+  is open, closed with it; "Link" is one invite_person run.

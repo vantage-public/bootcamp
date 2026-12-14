@@ -141,18 +141,28 @@ entities:
   # Docs and files
   - name: folders
     observe: folder
+    # project (stamped from the parent), created_by and "Visible to clients" (set_client_visible)
+    # are never written by a client.
+    writable: [parent, title, position]
     params:
       columns: [project, parent, title, position, client_visible, created_by, created_by.name, created_at, basecamp_id, doc_count, upload_count]
       filter: [project, parent, client_visible, title]
       default_sort: position
   - name: docs
     observe: doc
+    # New docs come through add_doc; project, author and "Visible to clients" are never written here.
+    deny: { actions: [insert] }
+    writable: [folder, title, body, position, updated_at]
     params:
       columns: [project, folder, title, body, position, client_visible, author, author.name, created_at, updated_at, basecamp_id, comment_count]
       filter: [project, folder, client_visible, author, title]
       default_sort: position
   - name: uploads
     observe: upload
+    # Files come through start_upload / confirm_upload; project, uploaded_by, "Visible to
+    # clients" and the stored type and size are never written here.
+    deny: { actions: [insert] }
+    writable: [folder, filename, description, position]
     params:
       columns: [project, folder, filename, description, content_type, size, position, client_visible, uploaded_by, uploaded_by.name, created_at, basecamp_id, comment_count]
       filter: [project, folder, client_visible, content_type, filename]

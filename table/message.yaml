@@ -30,6 +30,17 @@ invariants:
       });
     exceptions:
       - { type: action, name: set_client_visible }
+  # The author never changes: it decides who may edit and delete. The only path that moves it is
+  # the placeholder hand-over (lib/claim.rhai), run by accept_invitation and sign_up with the
+  # invitation's token.
+  author:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.author}` != `${stored.author}` { throw "The author of a message can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {
