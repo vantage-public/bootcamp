@@ -1,0 +1,136 @@
+import { useState } from "react";
+import { observer, useCollection } from "@vantage-ui/client/react";
+import { toast } from "sonner";
+import { Plus, X } from "lucide-react";
+import type { TodoSteps } from "@/vantage.gen";
+import { useDb } from "@/lib/db";
+import { usePeople, personOrName } from "@/lib/people";
+import { errorText } from "@/lib/actions";
+import { cn } from "@/lib/utils";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PersonPicker } from "@/components/PersonPicker";
+import { DatePicker } from "@/components/DatePicker";
+import { PersonChip } from "@/components/Avatar";
+import { DueBadge } from "./TodoRow";
+
+/** A to-do's steps: tick, rename, assign one person, due date, delete; add at the end. */
+export const Subtasks = observer(function Subtasks({ todoId, projectId }: { todoId: string; projectId: string }) {
+  const db = useDb();
+  const { items } = useCollection(db.todo_steps.where({ todo: todoId }).sort("position", "asc"));
+  const [adding, setAdding] = useState(false);
+  const [title, setTitle] = useState("");
+  const [assignee, setAssignee] = useState<string[]>([]);
+  const [due, setDue] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function add() {
+    if (!title.trim()) return;
+    setBusy(true);
+    const position = (items[items.length - 1]?.position ?? 0) + 1;
+    const r = await db.todo_steps.create({ todo: todoId, title: title.trim(), position, done: false, assignee: assignee[0] ?? null, due_on: due });
+    setBusy(false);
+    if (!r.ok) return toast.error(errorText(r.error));
+    setTitle("");
+    setAssignee([]);
+    setDue(null);
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      {items.map((s) => (
+        <StepRow key={s.id} step={s} projectId={projectId} />
+      ))}
+      {adding ? (
+        <form
+          className="mt-1 flex flex-col gap-2 rounded-md border bg-muted/30 p-2.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void add();
+          }}
+        >
+          <Input autoFocus placeholder="Describe this step…" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setAdding(false)} />
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-56">
+              <PersonPicker projectId={projectId} value={assignee} onChange={setAssignee} single placeholder="Assign someone…" />
+            </div>
+            <DatePicker value={due} onChange={setDue} placeholder="Due date…" />
+            <Button size="sm" type="submit" disabled={busy || !title.trim()}>
+              Add step
+            </Button>
+            <Button size="sm" type="button" variant="ghost" onClick={() => setAdding(false)}>
+              Done
+            </Button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => setAdding(true)} className="flex items-center gap-1.5 self-start py-1 text-sm text-primary hover:underline">
+          <Plus className="size-4" /> Add a step
+        </button>
+      )}
+    </div>
+  );
+});
+
+const StepRow = observer(function StepRow({ step, projectId }: { step: TodoSteps; projectId: string }) {
+  const { byId } = usePeople();
+  const who = personOrName(byId, step.assignee.id, step["assignee.name"]);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(step.title ?? "");
+
+  async function save(fields: Parameters<TodoSteps["patch"]>[0]) {
+    const r = await step.patch(fields);
+    if (!r.ok) toast.error(errorText(r.error));
+  }
+
+  return (
+    <div className="group/step flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted/50">
+      <Checkbox checked={!!step.done} onCheckedChange={(v) => void save({ done: v === true })} aria-label={step.done ? "Mark step not done" : "Mark step done"} />
+      {editing ? (
+        <Input
+          autoFocus
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          onBlur={() => {
+            setEditing(false);
+            if (title.trim() && title !== step.title) void save({ title: title.trim() });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") {
+              setTitle(step.title ?? "");
+              setEditing(false);
+            }
+          }}
+          className="h-7 flex-1"
+        />
+      ) : (
+        <button type="button" onClick={() => setEditing(true)} className={cn("flex-1 text-left text-sm", step.done && "text-muted-foreground line-through")}>
+          {step.title}
+        </button>
+      )}
+      <PersonPicker projectId={projectId} value={step.assignee.id ? [step.assignee.id] : []} onChange={(ids) => void save({ assignee: ids[0] ?? null })} single>
+        <button type="button" className="rounded-full text-xs text-muted-foreground hover:bg-accent">
+          {who ? <PersonChip person={who} /> : <span className="px-2 opacity-0 group-hover/step:opacity-100">Assign</span>}
+        </button>
+      </PersonPicker>
+      <DatePicker value={step.due_on} onChange={(d) => void save({ due_on: d })}>
+        <button type="button" className="text-xs text-muted-foreground">
+          {step.due_on ? <DueBadge due={step.due_on} done={!!step.done} /> : <span className="px-2 opacity-0 group-hover/step:opacity-100">Due date</span>}
+        </button>
+      </DatePicker>
+      <button
+        type="button"
+        aria-label="Delete step"
+        onClick={async () => {
+          const r = await step.delete();
+          if (!r.ok) toast.error(errorText(r.error));
+        }}
+        className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-accent hover:text-destructive group-hover/step:opacity-100"
+      >
+        <X className="size-3.5" />
+      </button>
+    </div>
+  );
+});
