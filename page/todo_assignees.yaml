@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: To-do assignees
+body:
+  - kind: binder
+    name: todo_assignees
+    observe: todo_assignee
+    params:
+      columns: [todo.title, person.name]
+      default_sort: { column: todo, direction: asc }

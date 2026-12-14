@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Identity menu: become a person in the web app's API, with the fields sign_in copies.
+kind: script
+label: View as…
+body: |
+  let f = actions.view_as_form();
+  let p = table("account").get(f.person);
+  if p == () { fail("No such person"); }
+  session.assume(#{ app: "bootcamp", fields: #{ person: `${p.id}`, name: p.name, kind: p.kind } });

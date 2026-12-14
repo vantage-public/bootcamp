@@ -1,0 +1,202 @@
+# yaml-language-server: $schema=./api-schema-1.json
+# The web app's API. People sign in with `sign_in` (or `sign_up`); every entity then shows
+# only the rows the datasource rules give the session: projects the person is a member of,
+# and for clients only items visible to clients (no card tables, no chat).
+# Rows that need several writes, or an activity line, go through actions.
+title: Bootcamp
+description: Projects, to-dos, messages, calendar, card tables, docs and files, chat.
+entities:
+  # People and projects
+  - name: people
+    observe: person
+    writable: [name, title, avatar_color]
+    deny: { actions: [insert, delete] }
+    params:
+      columns: [name, email, title, avatar_color, kind, created_at]
+      filter: [kind, email, name]
+      default_sort: name
+  - name: projects
+    observe: project
+    writable: [name, description, archived]
+    deny: { actions: [insert, delete] }
+    params:
+      columns: [name, description, archived, created_by, created_by.name, created_at, basecamp_id, member_count]
+      filter: [archived, basecamp_id]
+      default_sort: name
+  - name: memberships
+    observe: membership
+    read_only: true
+    params:
+      columns: [project, project.name, person, person.name, person.email, role, created_at]
+      filter: [project, person, role]
+      default_sort: created_at
+  - name: invitations
+    observe: invitation
+    deny: { actions: [insert, update] }
+    params:
+      columns: [project, project.name, email, role, invited_by, invited_by.name, created_at, accepted_at]
+      filter: [project, email, accepted_at]
+      default_sort: -created_at
+  - name: stars
+    observe: star
+    deny: { actions: [update] }
+    params:
+      columns: [project, person, created_at]
+      filter: [project, person]
+      default_sort: created_at
+
+  # To-dos
+  - name: todolists
+    observe: todolist
+    params:
+      columns: [project, name, description, position, client_visible, created_by, created_by.name, created_at, basecamp_id, todo_count, done_count]
+      filter: [project, client_visible, basecamp_id]
+      default_sort: position
+  - name: todos
+    observe: todo
+    writable: [todolist, title, notes, due_on, position]
+    params:
+      columns: [project, project.name, todolist, todolist.name, title, notes, due_on, completed, completed_at, completed_by, completed_by.name, position, created_by, created_by.name, created_at, basecamp_id, step_count, steps_done, comment_count]
+      filter: [project, todolist, title, completed, due_on, created_by, completed_by, basecamp_id]
+      default_sort: position
+      row_actions: [complete_todo, reopen_todo]
+  - name: todo_assignees
+    observe: todo_assignee
+    deny: { actions: [update] }
+    params:
+      columns: [project, project.name, todo, todo.title, person, person.name, todo_completed, todo_due_on, todo_created_by, todo_list_name]
+      filter: [project, todo, person, todo_completed, todo_created_by]
+  - name: todo_steps
+    observe: todo_step
+    params:
+      columns: [project, todo, title, assignee, assignee.name, due_on, done, position, basecamp_id]
+      filter: [project, todo, assignee, done, due_on]
+      default_sort: position
+
+  # Message board
+  - name: message_categories
+    observe: message_category
+    read_only: true
+    api: { load: instant }
+    params:
+      columns: [name, emoji, position]
+      default_sort: position
+  - name: messages
+    observe: message
+    params:
+      columns: [project, subject, body, category, category.name, category.emoji, pinned, author, author.name, created_at, client_visible, basecamp_id, comment_count]
+      filter: [project, category, pinned, author, client_visible, basecamp_id]
+      default_sort: -created_at
+
+  # Calendar
+  - name: events
+    observe: event
+    params:
+      columns: [project, project.name, title, starts_at, ends_at, all_day, notes, client_visible, created_by, created_by.name, created_at, basecamp_id, comment_count]
+      filter: [project, starts_at, ends_at, client_visible, basecamp_id]
+      default_sort: starts_at
+  - name: event_participants
+    observe: event_participant
+    deny: { actions: [update] }
+    params:
+      columns: [project, event, event.title, person, person.name]
+      filter: [project, event, person]
+
+  # Card table
+  - name: card_columns
+    observe: card_column
+    params:
+      columns: [project, name, color, position, kind, basecamp_id, card_count]
+      filter: [project, kind]
+      default_sort: position
+  - name: cards
+    observe: card
+    params:
+      columns: [project, card_column, card_column.name, title, notes, due_on, position, on_hold, created_by, created_by.name, created_at, basecamp_id, step_count, steps_done, comment_count]
+      filter: [project, card_column, on_hold, due_on, basecamp_id]
+      default_sort: position
+  - name: card_assignees
+    observe: card_assignee
+    deny: { actions: [update] }
+    params:
+      columns: [project, card, person, person.name]
+      filter: [project, card, person]
+  - name: card_steps
+    observe: card_step
+    params:
+      columns: [project, card, title, assignee, assignee.name, due_on, done, position, basecamp_id]
+      filter: [project, card, assignee, done]
+      default_sort: position
+
+  # Docs and files
+  - name: folders
+    observe: folder
+    params:
+      columns: [project, parent, title, position, client_visible, created_by, created_by.name, created_at, basecamp_id, doc_count, upload_count]
+      filter: [project, parent, client_visible]
+      default_sort: position
+  - name: docs
+    observe: doc
+    params:
+      columns: [project, folder, title, body, position, client_visible, author, author.name, created_at, updated_at, basecamp_id, comment_count]
+      filter: [project, folder, client_visible, author]
+      default_sort: position
+  - name: uploads
+    observe: upload
+    params:
+      columns: [project, folder, filename, description, content_type, size, position, client_visible, uploaded_by, uploaded_by.name, created_at, basecamp_id, comment_count]
+      filter: [project, folder, client_visible, content_type]
+      default_sort: -created_at
+
+  # Chat
+  - name: chat_lines
+    observe: chat_line
+    writable: [project, body, filename, content_type]
+    params:
+      columns: [project, author, author.name, body, created_at, filename, content_type, basecamp_id]
+      filter: [project, author, created_at]
+      default_sort: created_at
+
+  # Shared across items
+  - name: comments
+    observe: comment
+    writable: [body]
+    deny: { actions: [insert] }
+    params:
+      columns: [project, author, author.name, body, created_at, client_visible, todo, message, event, card, doc, upload, basecamp_id]
+      filter: [project, author, todo, message, event, card, doc, upload]
+      default_sort: created_at
+  - name: boosts
+    observe: boost
+    writable: [content, todo, message, event, card, doc, upload, comment, chat_line]
+    deny: { actions: [update] }
+    params:
+      columns: [project, author, author.name, content, created_at, todo, message, event, card, doc, upload, comment, chat_line]
+      filter: [project, author, todo, message, event, card, doc, upload, comment, chat_line]
+      default_sort: created_at
+  - name: activity
+    observe: activity
+    read_only: true
+    params:
+      columns: [project, project.name, actor, actor.name, verb, subject_kind, summary, at, todolist, todo, message, event, card, doc, upload, folder, comment]
+      filter: [project, actor, verb, subject_kind, todo, message, event, card, doc, upload, at]
+      default_sort: -at
+  - name: bookmarks
+    observe: bookmark
+    deny: { actions: [update] }
+    params:
+      columns: [person, project, project.name, title, subject_kind, created_at, todo, message, event, card, doc, upload]
+      filter: [project, subject_kind]
+      default_sort: -created_at
+
+actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment]
+
+media:
+  /media/uploads/: { table: upload, column: file, access: signed_in }
+  /media/chat/: { table: chat_line, column: file, access: signed_in }
+
+auth:
+  # The row rules read session fields, so even local clients sign in.
+  local:
+    session:
+      sign_in: [sign_in, sign_up]

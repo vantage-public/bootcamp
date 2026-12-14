@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# An uploaded file. `file` holds the bytes (Vantage's binary limit, 20 MB); a list leaves it out.
+datasource: bootcamp
+title: File
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  project.name: { type: string, label: Project }
+  folder: { type: string, flags: [mandatory], references: folder }
+  folder.title: { type: string, label: Folder }
+  filename: { type: string, flags: [mandatory, title, searchable] }
+  description: { type: string }
+  content_type: { type: string, label: Type }
+  size: { type: int, label: Size (bytes) }
+  file: { type: binary }
+  position: { type: int }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  uploaded_by: { type: string, label: Uploaded by, references: { table: person, kind: has_one, name: uploaded_by } }
+  uploaded_by.name: { type: string, label: Uploaded by }
+  created_at: { type: timestamp, time_precision: minutes, label: Uploaded }
+  basecamp_id: { type: int, label: Basecamp id }
+  comment_count: { type: int, label: Comments, rollup: { relation: comments, op: count } }
+references:
+  comments: { table: comment, kind: has_many, foreign_key: upload }
+  boosts: { table: boost, kind: has_many, foreign_key: upload }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.uploaded_by == () && session != () && session.person != () { record.uploaded_by = session.person; }
+    }
+    record
+  before_insert: |
+    if record.project == () && record.folder != () {
+      let p = table("folder").get(record.folder);
+      if p != () { record.project = p.project; }
+    }
+    record

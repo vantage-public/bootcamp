@@ -1,0 +1,54 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: bootcamp
+title: To-do
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  project.name: { type: string, label: Project }
+  todolist: { type: string, label: List, flags: [mandatory], references: todolist }
+  todolist.name: { type: string, label: List }
+  title: { type: string, flags: [mandatory, title, searchable] }
+  notes: { type: string }
+  due_on: { type: date, label: Due }
+  completed: { type: bool, default: false }
+  completed_at: { type: timestamp, time_precision: minutes, label: Completed at }
+  completed_by: { type: string, label: Completed by, references: { table: person, kind: has_one, name: completed_by } }
+  completed_by.name: { type: string, label: Completed by }
+  position: { type: int }
+  created_by: { type: string, label: Added by, references: { table: person, kind: has_one, name: created_by } }
+  created_by.name: { type: string, label: Added by }
+  created_at: { type: timestamp, time_precision: minutes, label: Added }
+  basecamp_id: { type: int, label: Basecamp id }
+  step_count: { type: int, label: Steps, rollup: { relation: steps, op: count } }
+  steps_done: { type: int, label: Steps done, rollup: { relation: steps, op: count, where: { done: true } } }
+  comment_count: { type: int, label: Comments, rollup: { relation: comments, op: count } }
+references:
+  assignees: { table: todo_assignee, kind: has_many, foreign_key: todo }
+  steps: { table: todo_step, kind: has_many, foreign_key: todo }
+  comments: { table: comment, kind: has_many, foreign_key: todo }
+  boosts: { table: boost, kind: has_many, foreign_key: todo }
+invariants:
+  # Clients see the to-dos of lists marked visible to clients (the list's own rules apply).
+  id:
+    script: |
+      if session.kind == "client" { table.with_condition(surreal::expr("todolist.client_visible = true")); }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
+    }
+    if record.notes != () { record.notes = html::sanitize(record.notes); }
+    record
+  before_insert: |
+    if record.project == () && record.todolist != () {
+      let p = table("todolist").get(record.todolist);
+      if p != () { record.project = p.project; }
+    }
+    record
+  before_patch: |
+    if patch.todolist != () && patch.todolist != stored.todolist {
+      let p = table("todolist").get(patch.todolist);
+      if p != () { patch.project = p.project; }
+    }
+    patch

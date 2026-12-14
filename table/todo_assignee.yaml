@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Link table: who a to-do is assigned to.
+datasource: bootcamp
+title: To-do assignee
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  todo: { type: string, label: To-do, flags: [mandatory], references: todo }
+  todo.title: { type: string, label: To-do, flags: [title] }
+  person: { type: string, flags: [mandatory], references: person }
+  person.name: { type: string, label: Person }
+  project.name: { type: string, label: Project }
+  # The to-do's own fields, for My Tasks (one query, filtered and sorted by the server).
+  todo_completed: { type: bool, label: Done, flags: [calculated], expr: 'surreal::expr("todo.completed")' }
+  todo_due_on: { type: date, label: Due, flags: [calculated], expr: 'surreal::expr("todo.due_on")' }
+  todo_created_by: { type: string, label: Assigned by, flags: [calculated], expr: 'surreal::expr("type::string(todo.created_by)")' }
+  todo_list_name: { type: string, label: List, flags: [calculated], expr: 'surreal::expr("todo.todolist.name")' }
+invariants:
+  # Clients see the assignees of to-dos they can see.
+  id:
+    script: |
+      if session.kind == "client" { table.with_condition(surreal::expr("todo.todolist.client_visible = true")); }
+hook:
+  before_insert: |
+    if record.project == () && record.todo != () {
+      let p = table("todo").get(record.todo);
+      if p != () { record.project = p.project; }
+    }
+    record

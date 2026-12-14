@@ -1,0 +1,55 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A comment on one item. Exactly one of the item links is set (todo, message, event, card, doc,
+# upload). `project` and `client_visible` are copied from the item when the comment is written.
+datasource: bootcamp
+title: Comment
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  project.name: { type: string, label: Project }
+  author: { type: string, references: { table: person, kind: has_one, name: author } }
+  author.name: { type: string, label: Author }
+  body: { type: string, flags: [title, searchable] }
+  created_at: { type: timestamp, time_precision: minutes, label: Posted }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  todo: { type: string, label: To-do, references: todo }
+  todo.title: { type: string, label: To-do }
+  message: { type: string, references: message }
+  message.subject: { type: string, label: Message }
+  event: { type: string, references: event }
+  event.title: { type: string, label: Event }
+  card: { type: string, references: card }
+  card.title: { type: string, label: Card }
+  doc: { type: string, references: doc }
+  doc.title: { type: string, label: Doc }
+  upload: { type: string, label: File, references: upload }
+  upload.filename: { type: string, label: File }
+  basecamp_id: { type: int, label: Basecamp id }
+references:
+  boosts: { table: boost, kind: has_many, foreign_key: comment }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.author == () && session != () && session.person != () { record.author = session.person; }
+    }
+    if record.body != () { record.body = html::sanitize(record.body); }
+    record
+  before_insert: |
+    let kinds = ["todo", "message", "event", "card", "doc", "upload"];
+    let noun = "comment";
+    let k = kinds.filter(|k| record[k] != ());
+    if k.len() != 1 { throw `A ${noun} belongs to exactly one item`; }
+    let kind = k[0];
+    let item = table(kind).get(record[kind]);
+    if item == () { throw "That item doesn't exist"; }
+    record.project = item.project;
+    record.client_visible = if kind == "todo" {
+      let l = table("todolist").get(item.todolist);
+      l != () && l.client_visible
+    } else if kind == "card" || kind == "chat_line" {
+      false
+    } else {
+      item.client_visible == true
+    };
+    record

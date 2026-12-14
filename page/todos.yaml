@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: To-dos
+body:
+  - kind: binder
+    name: todos
+    observe: todo
+    params:
+      columns: [title, todolist.name, project.name, due_on, completed, completed_by.name, step_count, comment_count]
+      default_sort: { column: created_at, direction: desc }
+      row_actions: [complete_todo, reopen_todo]

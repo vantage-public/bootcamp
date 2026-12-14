@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for trying sign_up; the web app has its own sign-up screen and calls sign_up.
+kind: form
+dialog:
+  title: Create your account
+  confirm_label: Sign up
+  size: sm
+form:
+  fields:
+    - { name: name, type: string, label: Your name }
+    - { name: email, type: string, label: Email }
+    - { name: password, type: string, label: Password, masked: true }
+    - { name: invite_token, type: string, label: Invitation code, required: false }

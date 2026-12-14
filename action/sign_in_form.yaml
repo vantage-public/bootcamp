@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Desktop form for trying sign_in; the web app has its own sign-in screen and calls sign_in.
+kind: form
+dialog:
+  title: Sign in
+  confirm_label: Sign in
+  size: sm
+form:
+  fields:
+    - { name: email, type: string, label: Email }
+    - { name: password, type: string, label: Password, masked: true }

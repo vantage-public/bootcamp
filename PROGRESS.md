@@ -1,0 +1,14 @@
+# Progress
+- [x] 0 Brief: who it's for, the data, the look
+- [x] 1 Outline: every table of the app, each with an admin page
+- [ ] 2 Sample data: the test Basecamp data moved in
+- [ ] 3 Working pages: the web app's screens, chunk by chunk (see the rebuild checklist)
+- [ ] 4 Quality: every screen checked for dates, names, colours and labels
+- [ ] 5 Rules and actions: to-do, comment and move rules, with scenario tests
+- [ ] 6 People and access: registration, sign-in, clients, who sees which project
+- [ ] 7 Performance: every screen within its query and load budget
+- [ ] 8 Handover: what's built, what's left, open questions
+- [ ] 9 Web frontend: the Bootcamp web app
+- [ ] 10 Production readiness: real profile, secrets, demo data gone
+- [ ] 11 Deployment: online for the team
+- [ ] 12 Delivery pipeline: checks on pull requests, deploy on merge

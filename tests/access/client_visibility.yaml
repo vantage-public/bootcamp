@@ -1,0 +1,95 @@
+# Clients see only items marked visible to clients, and no card tables or chat.
+app: bootcamp
+table: todo
+cases:
+  - name: a client sees the to-dos of client-visible lists only
+    as: client.clara
+    list: { count: 3 }
+
+  - name: a member sees every to-do of the bakery project
+    as: member.ben
+    list: { count: 4, where: { project: "project:bakery" } }
+
+  - name: a client can't open a team-only to-do
+    as: client.clara
+    record: { title: Set up hosting and backups }
+    read: { visible: false }
+
+  - name: a client can't see the steps of a team-only to-do
+    as: client.clara
+    table: todo_step
+    list: { count: 2 }
+
+  - name: a client sees client-visible to-do lists only
+    as: client.clara
+    table: todolist
+    list: { count: 1 }
+
+  - name: a client sees client-visible messages only
+    as: client.clara
+    table: message
+    list: { count: 2 }
+
+  - name: a client can't read a team-only message
+    as: client.clara
+    table: message
+    record: { subject: Budget check before launch }
+    read: { visible: false }
+
+  - name: a client sees client-visible events only
+    as: client.clara
+    table: event
+    list: { count: 2 }
+
+  - name: a client sees client-visible docs only
+    as: client.clara
+    table: doc
+    list: { count: 2 }
+
+  - name: a client sees client-visible folders only
+    as: client.clara
+    table: folder
+    list: { count: 2 }
+
+  - name: a client sees comments on client-visible items only
+    as: client.clara
+    table: comment
+    list: { count: 2 }
+
+  - name: a client sees no card columns
+    as: client.clara
+    table: card_column
+    list: { count: 0 }
+
+  - name: a client sees no cards
+    as: client.clara
+    table: card
+    list: { count: 0 }
+
+  - name: a client can't add a card
+    as: client.clara
+    table: card
+    insert: { card_column: "card_column:bakery_todo", title: Client card }
+    expect: refused
+
+  - name: a client sees no chat
+    as: client.clara
+    table: chat_line
+    list: { count: 0 }
+
+  - name: a member sees the bakery chat
+    as: member.ben
+    table: chat_line
+    list: { count: 2, where: { project: "project:bakery" } }
+
+  - name: a client can't post in chat
+    as: client.clara
+    table: chat_line
+    insert: { project: "project:bakery", body: Hello team }
+    expect: refused
+
+  - name: a client can't publish a message hidden from clients
+    as: client.clara
+    table: message
+    insert: { project: "project:bakery", subject: Secret, client_visible: false }
+    expect: refused

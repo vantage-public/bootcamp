@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Tick a to-do: who and when, plus a line in the project's activity.
+kind: script
+table: todo
+label: Mark complete
+icon: CircleCheck
+when: '!row.completed'
+# atomic: the completed to-do and its activity line land together.
+atomic: true
+body: |
+  if row.completed { fail("This to-do is already complete"); }
+  let me = session.person;
+  let list = table("todolist").get(row.todolist);
+  table("todo").patch(row.id, #{ completed: true, completed_at: now(), completed_by: me });
+  table("activity").insert(#{ project: row.project, actor: me, verb: "completed", subject_kind: "todo",
+    todo: row.id, summary: row.title, at: now(), client_visible: list != () && list.client_visible });
+  #{ ok: true }

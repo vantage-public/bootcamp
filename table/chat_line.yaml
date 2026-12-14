@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One line of a project's chat (team only).
+datasource: bootcamp
+title: Chat line
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  author: { type: string, references: { table: person, kind: has_one, name: author } }
+  author.name: { type: string, label: Author }
+  body: { type: string, flags: [title, searchable] }
+  created_at: { type: timestamp, time_precision: minutes, label: Sent }
+  file: { type: binary }
+  filename: { type: string }
+  content_type: { type: string, label: Type }
+  basecamp_id: { type: int, label: Basecamp id }
+references:
+  boosts: { table: boost, kind: has_many, foreign_key: chat_line }
+invariants:
+  # Team only: clients (person kind `client`) see no rows of this table and can't write it.
+  id:
+    script: |
+      if session.kind == "client" {
+        table.where("id", "is", null());
+        table.before_insert(|record| throw "Card tables and chat are for the team only");
+        table.before_update(|record| throw "Card tables and chat are for the team only");
+        table.before_delete(|id| throw "Card tables and chat are for the team only");
+      }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.author == () && session != () && session.person != () { record.author = session.person; }
+    }
+    record

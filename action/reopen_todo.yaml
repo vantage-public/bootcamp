@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Untick a to-do.
+kind: script
+table: todo
+label: Mark incomplete
+icon: RefreshCw
+when: 'row.completed'
+# atomic: the reopened to-do and its activity line land together.
+atomic: true
+body: |
+  if !row.completed { fail("This to-do is not complete"); }
+  let me = session.person;
+  let list = table("todolist").get(row.todolist);
+  table("todo").patch(row.id, #{ completed: false, completed_at: (), completed_by: () });
+  table("activity").insert(#{ project: row.project, actor: me, verb: "reopened", subject_kind: "todo",
+    todo: row.id, summary: row.title, at: now(), client_visible: list != () && list.client_visible });
+  #{ ok: true }

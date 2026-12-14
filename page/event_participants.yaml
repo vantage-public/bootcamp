@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Event participants
+body:
+  - kind: binder
+    name: event_participants
+    observe: event_participant
+    params:
+      columns: [event.title, person.name]
+      default_sort: { column: event, direction: asc }

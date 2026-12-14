@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Projects
+body:
+  - kind: binder
+    name: projects
+    observe: project
+    params:
+      columns: [name, description, member_count, archived, created_at]
+      default_sort: { column: name, direction: asc }
+      toolbar:
+        - label: New project
+          icon: Plus
+          action: |
+            let f = actions.create_project_form();
+            actions.create_project(f);
+            toast("Project created", "success");
+      row_actions:
+        - label: Invite people
+          icon: UserPlus
+          action: |
+            let f = actions.invite_person_form();
+            let r = actions.invite_person(#{ project: row.id, email: f.email, role: f.role });
+            if r.result == "invited" { toast(`Invitation sent. Link code: ${r.token}`, "success"); }
+            else if r.result == "member_added" { toast("Added to the project", "success"); }
+            else { toast("Already in the project or invited", "info"); }

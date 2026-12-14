@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: bootcamp
+title: Card step
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  card: { type: string, flags: [mandatory], references: card }
+  card.title: { type: string, label: Card }
+  title: { type: string, flags: [mandatory, title, searchable] }
+  assignee: { type: string, references: { table: person, kind: has_one, name: assignee } }
+  assignee.name: { type: string, label: Assignee }
+  due_on: { type: date, label: Due }
+  done: { type: bool, default: false }
+  position: { type: int }
+  basecamp_id: { type: int, label: Basecamp id }
+invariants:
+  # Team only: clients (person kind `client`) see no rows of this table and can't write it.
+  id:
+    script: |
+      if session.kind == "client" {
+        table.where("id", "is", null());
+        table.before_insert(|record| throw "Card tables and chat are for the team only");
+        table.before_update(|record| throw "Card tables and chat are for the team only");
+        table.before_delete(|id| throw "Card tables and chat are for the team only");
+      }
+hook:
+  before_insert: |
+    if record.project == () && record.card != () {
+      let p = table("card").get(record.card);
+      if p != () { record.project = p.project; }
+    }
+    record

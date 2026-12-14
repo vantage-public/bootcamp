@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A person's bookmark of one item. `subject_kind` names which item link is set.
+datasource: bootcamp
+title: Bookmark
+columns:
+  id: { type: string, flags: [id] }
+  person: { type: string, flags: [mandatory], references: person }
+  person.name: { type: string, label: Person }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  title: { type: string, flags: [mandatory, title, searchable] }
+  subject_kind: { type: string, label: Item kind, enum: [todo, message, event, card, doc, upload] }
+  created_at: { type: timestamp, time_precision: minutes, label: Saved }
+  todo: { type: string, label: To-do, references: todo }
+  message: { type: string, references: message }
+  event: { type: string, references: event }
+  card: { type: string, references: card }
+  doc: { type: string, references: doc }
+  upload: { type: string, label: File, references: upload }
+invariants:
+  # Bookmarks are private: each person sees and writes only their own.
+  person:
+    script: |
+      table.where("person", session.person);
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.person == () && session != () && session.person != () { record.person = session.person; }
+      if record.created_at == () { record.created_at = now(); }
+    }
+    record

@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+type: surreal-db
+description: Local SurrealDB run from composer.yaml.
+url: cbor://root:root@surrealdb:8000
+namespace: main
+database: main
+invariants:
+  # Every row with a `project` column is seen only by members of that project. SurrealDB takes
+  # no relation rules (`where(|t| …)`), so this is a subquery on membership.
+  # Tables without a `project` column carry their own rule (person, project) or are shared
+  # (message_category).
+  project:
+    script: |
+      // session.person is `person:<key>`; type::record(text) misreads keys with dashes, so the
+      // key goes in alone.
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}))", [key]));
+    exceptions:
+      # sign_up runs signed out: it reads the invitations for the new person's email and turns
+      # them into memberships.
+      - { type: action, name: sign_up }
+      # accept_invitation joins a project the person is not in yet; it looks the invitation up
+      # by its token.
+      - { type: action, name: accept_invitation }
+      # create_project writes the new project's membership, columns, folder and activity before
+      # the caller's membership is visible to the rule. It writes only rows of the new project.
+      - { type: action, name: create_project }
+  # Clients (person kind `client`) see only items marked visible to clients.
+  client_visible:
+    script: |
+      if session.kind == "client" { table.where("client_visible", true); }
+    exceptions:
+      # sign_up runs signed out and writes a "joined" activity line.
+      - { type: action, name: sign_up }

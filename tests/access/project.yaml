@@ -1,0 +1,86 @@
+# Projects are invite-only: a person sees a project, and its rows, only through a membership.
+app: bootcamp
+table: project
+cases:
+  - name: a wrong password doesn't sign in
+    as: nobody.wrong_password
+    expect: { sign_in: refused }
+
+  - name: members see both projects they are in
+    as: member.*
+    list: { count: 2 }
+
+  - name: a client sees only the project they were invited to
+    as: client.clara
+    list: { count: 1 }
+
+  - name: a client can't open a project they are not in
+    as: client.clara
+    record: { name: Spring hiring }
+    read: { visible: false }
+
+  - name: a member renames their project
+    as: member.ben
+    record: { name: Spring hiring }
+    patch: { name: Spring hiring 2027 }
+    expect: { allowed: true }
+
+  - name: a client can't rename a project they are not in
+    as: client.clara
+    record: { name: Spring hiring }
+    patch: { name: Taken over }
+    expect: refused
+
+  - name: memberships of other projects stay hidden from a client
+    as: client.clara
+    table: membership
+    list: { count: 3 }
+
+  - name: a client sees only the people of their project
+    as: client.clara
+    table: person
+    list: { count: 3 }
+
+  - name: a client can't add a to-do list to a project they are not in
+    as: client.clara
+    table: todolist
+    insert: { project: "project:hiring", name: Sneaky list }
+    expect: refused
+
+  - name: a client can't add even a client-visible list to a project they are not in
+    as: client.clara
+    table: todolist
+    insert: { project: "project:hiring", name: Sneaky list, client_visible: true }
+    expect: refused
+
+  - name: a member adds a to-do list to their project
+    as: member.ada
+    table: todolist
+    insert: { project: "project:hiring", name: Offer letters }
+    expect: { allowed: true }
+
+  - name: nobody edits another person's profile
+    as: member.ben
+    table: person
+    record: { email: ada@bootcamp.test }
+    patch: { title: Intern }
+    expect: refused
+
+  - name: a person edits their own profile
+    as: member.ben
+    table: person
+    record: { email: ben@bootcamp.test }
+    patch: { title: Senior developer }
+    expect: { allowed: true }
+
+  - name: a person can't change their own kind
+    as: client.clara
+    table: person
+    record: { email: clara@client.test }
+    patch: { kind: member }
+    expect: refused
+
+  - name: stars are private
+    as: member.ben
+    table: star
+    list: { count: 0 }

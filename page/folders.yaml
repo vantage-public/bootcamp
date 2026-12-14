@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Folders
+body:
+  - kind: binder
+    name: folders
+    observe: folder
+    params:
+      columns: [title, parent.title, project.name, doc_count, upload_count, client_visible]
+      default_sort: { column: title, direction: asc }

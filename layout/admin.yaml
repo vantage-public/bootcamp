@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./layout-schema-1.json
+# Desktop admin: an icon rail of the menu sections, and an identity item for "view as".
+regions:
+  title_bar:
+    left: [ { kind: app_title } ]
+    right:
+      - kind: identity
+        id: me
+        text: '${session.name}'
+        menu: [view_as, restore_identity]
+      - { kind: view, view: title_tools }
+  left:
+    nav: rail
+    source: { menu: left }
+    width: 220
+    header: project_switcher
+    footer: project_settings
+  main: { host: tabs }

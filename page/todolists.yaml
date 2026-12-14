@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: To-do lists
+body:
+  - kind: binder
+    name: todolists
+    observe: todolist
+    params:
+      columns: [name, project.name, todo_count, done_count, client_visible, position]
+      default_sort: { column: name, direction: asc }

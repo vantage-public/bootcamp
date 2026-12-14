@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Activity
+body:
+  - kind: binder
+    name: activity
+    observe: activity
+    params:
+      columns: [summary, verb, subject_kind, actor.name, project.name, at]
+      default_sort: { column: at, direction: desc }

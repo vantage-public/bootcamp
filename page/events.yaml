@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Events
+body:
+  - kind: binder
+    name: events
+    observe: event
+    params:
+      columns: [title, project.name, starts_at, ends_at, all_day, client_visible]
+      default_sort: { column: starts_at, direction: asc }

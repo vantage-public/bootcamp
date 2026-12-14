@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Card columns
+body:
+  - kind: binder
+    name: card_columns
+    observe: card_column
+    params:
+      columns: [name, project.name, kind, position, card_count]
+      default_sort: { column: position, direction: asc }

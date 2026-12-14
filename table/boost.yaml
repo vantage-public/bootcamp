@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A short reaction (an emoji or a few words) on one item, comment or chat line. Exactly one link is set.
+datasource: bootcamp
+title: Boost
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  author: { type: string, references: { table: person, kind: has_one, name: author } }
+  author.name: { type: string, label: Author }
+  content: { type: string, flags: [mandatory, title] }
+  created_at: { type: timestamp, time_precision: minutes, label: Boosted }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  todo: { type: string, label: To-do, references: todo }
+  message: { type: string, references: message }
+  event: { type: string, references: event }
+  card: { type: string, references: card }
+  doc: { type: string, references: doc }
+  upload: { type: string, label: File, references: upload }
+  comment: { type: string, references: comment }
+  chat_line: { type: string, label: Chat line, references: chat_line }
+  basecamp_id: { type: int, label: Basecamp id }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.author == () && session != () && session.person != () { record.author = session.person; }
+    }
+    record
+  before_insert: |
+    let kinds = ["todo", "message", "event", "card", "doc", "upload", "comment", "chat_line"];
+    let noun = "boost";
+    let k = kinds.filter(|k| record[k] != ());
+    if k.len() != 1 { throw `A ${noun} belongs to exactly one item`; }
+    let kind = k[0];
+    let item = table(kind).get(record[kind]);
+    if item == () { throw "That item doesn't exist"; }
+    record.project = item.project;
+    record.client_visible = if kind == "todo" {
+      let l = table("todolist").get(item.todolist);
+      l != () && l.client_visible
+    } else if kind == "card" || kind == "chat_line" {
+      false
+    } else {
+      item.client_visible == true
+    };
+    record

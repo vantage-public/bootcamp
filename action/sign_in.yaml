@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Password sign-in (the API's sign-in method). Returns the session token the web client keeps
+# and sends in `hello`, plus who signed in. Kept in one place so single sign-on can replace it.
+kind: script
+label: Sign in
+params:
+  email: { type: string }
+  password: { type: string }
+returns:
+  token: { type: string }
+  person: { type: string }
+  name: { type: string }
+  kind: { type: string }
+body: |
+  if args.email == () || args.password == () { fail("Enter your email and password"); }
+  let email = args.email;
+  email.trim();
+  email = email.to_lower();
+  let id = session.check_password(#{ email: email }, args.password, "password_hash");
+  if id == () { fail("Wrong email or password"); }
+  let p = session.identity(id);
+  let token = session.create(id, #{ name: p.name, kind: p.kind });
+  #{ token: token, person: `${id}`, name: p.name, kind: p.kind }

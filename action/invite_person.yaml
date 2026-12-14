@@ -1,0 +1,63 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Invite someone into a project by email (any member who isn't a client may). An existing
+# person gets a membership at once; an unknown email gets a pending invitation whose token
+# makes the invite link (/invite/<token>). Listed as an exception on person's own rule: it
+# looks the invitee up by email among everyone, and reads nothing else of them.
+kind: script
+label: Invite people
+params:
+  project: { type: string }
+  email: { type: string }
+  role: { type: string, required: false }
+returns:
+  result: { type: string }
+  person: { type: string, required: false }
+  invitation: { type: string, required: false }
+  token: { type: string, required: false }
+body: |
+  let role = args.role ?? "member";
+  if !["member", "client", "owner"].contains(role) { fail("Pick member or client"); }
+  let email = args.email ?? "";
+  email.trim();
+  email = email.to_lower();
+  if !email.contains("@") { fail("Enter a valid email"); }
+  let me = session.person;
+  if !session.is_desktop() {
+    let mine = table("membership").where("project", args.project).where("person", me).first();
+    if mine == () { fail("You are not in this project"); }
+    if mine.role == "client" { fail("Clients can't invite people"); }
+  }
+  let project = table("project").get(args.project);
+  if project == () { fail("No such project"); }
+  let who = if session.is_desktop() { "Someone" } else { session.name };
+
+  let person = table("person").where("email", email).first();
+  if person != () {
+    if table("membership").where("project", args.project).where("person", person.id).count() > 0 {
+      return #{ result: "already_member", person: `${person.id}` };
+    }
+    // atomic: the membership and its activity line land together.
+    atomic {
+      table("membership").insert(#{ project: args.project, person: person.id, role: role, created_at: now() });
+      table("activity").insert(#{ project: args.project, actor: me, verb: "invited", subject_kind: "project",
+        summary: `${who} added ${person.name}`, at: now(), client_visible: false });
+    };
+    return #{ result: "member_added", person: `${person.id}` };
+  }
+
+  let open = table("invitation").where("project", args.project).where("email", email).where("accepted_at", "is", null()).first();
+  if open != () {
+    return #{ result: "already_invited", invitation: `${open.id}`, token: open.token };
+  }
+  let token = random_string(24);
+  // atomic: the invitation and its activity line land together.
+  let inv = atomic {
+    let inv = table("invitation").insert(#{ project: args.project, email: email, role: role, token: token,
+      invited_by: me, created_at: now() });
+    table("activity").insert(#{ project: args.project, actor: me, verb: "invited", subject_kind: "project",
+      summary: `${who} invited ${email}`, at: now(), client_visible: false });
+    inv
+  };
+  let iid = `${inv}`;
+  if !iid.contains(":") { iid = `invitation:${iid}`; }
+  #{ result: "invited", invitation: iid, token: token }

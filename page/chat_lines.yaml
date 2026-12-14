@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Chat
+body:
+  - kind: binder
+    name: chat_lines
+    observe: chat_line
+    params:
+      columns: [body, author.name, project.name, created_at]
+      default_sort: { column: created_at, direction: desc }

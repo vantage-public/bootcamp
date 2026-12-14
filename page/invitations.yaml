@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Invitations
+body:
+  - kind: binder
+    name: invitations
+    observe: invitation
+    params:
+      columns: [email, project.name, role, invited_by.name, created_at, accepted_at]
+      default_sort: { column: created_at, direction: desc }
