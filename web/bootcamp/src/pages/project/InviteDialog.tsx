@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Check, Copy, UserPlus } from "lucide-react";
 import { runAction, type ActionResults } from "@/lib/actions";
+import { useProject } from "@/lib/project";
 import { inviteLink } from "@/lib/paths";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -16,11 +17,30 @@ const RESULT_TEXT: Record<Result["result"], string> = {
   already_invited: "They were invited before and haven't joined yet. Here's the same link again.",
 };
 
-/** "Invite people": email + member/client, through the invite_person action; shows the link to copy. */
+type Role = "owner" | "member" | "client";
+
+const ROLE_TEXT: Record<Role, { name: string; hint: string }> = {
+  owner: { name: "Owner", hint: "Everything, plus people and project settings" },
+  member: { name: "Team member", hint: "Sees and does everything" },
+  client: { name: "Client", hint: "Sees client-visible items only" },
+};
+
+/** invite_person refuses a re-invite whose role differs from the open invitation's. */
+function openInvitationRole(error: string | null): Role | null {
+  const m = error?.match(/open invitation as (owner|member|client)/);
+  return (m?.[1] as Role | undefined) ?? null;
+}
+
+/**
+ * "Invite people": email + role, through the invite_person action (the chosen role is always
+ * sent); shows the link to copy. Owners may invite owners; members pick member or client.
+ */
 export function InviteDialog({ projectId, projectName }: { projectId: string; projectName: string | null | undefined }) {
+  const { role: myRole } = useProject();
+  const roles: Role[] = myRole === "owner" ? ["owner", "member", "client"] : ["member", "client"];
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"member" | "client">("member");
+  const [role, setRole] = useState<Role>("member");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<(Result & { email: string }) | null>(null);
@@ -28,6 +48,7 @@ export function InviteDialog({ projectId, projectName }: { projectId: string; pr
 
   function reset() {
     setEmail("");
+    setRole("member");
     setError(null);
     setResult(null);
     setCopied(false);
@@ -58,6 +79,7 @@ export function InviteDialog({ projectId, projectName }: { projectId: string; pr
             setBusy(true);
             setError(null);
             setCopied(false);
+            setResult(null);
             const r = await runAction("invite_person", { project: projectId, email, role });
             setBusy(false);
             if (!r.ok) setError(r.error);
@@ -66,32 +88,50 @@ export function InviteDialog({ projectId, projectName }: { projectId: string; pr
         >
           <div className="flex flex-col gap-1">
             <Label htmlFor="invite-email">Email address</Label>
-            <Input id="invite-email" type="email" autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
+            <Input
+              id="invite-email"
+              type="email"
+              autoFocus
+              required
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                setError(null);
+              }}
+              placeholder="name@example.com"
+            />
           </div>
           <div className="flex gap-2" role="radiogroup" aria-label="Role">
-            {(["member", "client"] as const).map((r) => (
+            {roles.map((r) => (
               <button
                 key={r}
                 type="button"
                 role="radio"
                 aria-checked={role === r}
-                onClick={() => setRole(r)}
+                onClick={() => {
+                  setRole(r);
+                  setError(null);
+                }}
                 className={cn("flex-1 rounded-md border px-3 py-2 text-left text-sm", role === r ? "border-primary bg-accent" : "hover:bg-accent/50")}
               >
-                <div className="font-medium">{r === "member" ? "Team member" : "Client"}</div>
-                <div className="text-xs text-muted-foreground">{r === "member" ? "Sees and does everything" : "Sees client-visible items only"}</div>
+                <div className="font-medium">{ROLE_TEXT[r].name}</div>
+                <div className="text-xs text-muted-foreground">{ROLE_TEXT[r].hint}</div>
               </button>
             ))}
           </div>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          {error && <InviteRefusal
+              error={error}
+              canPick={roles}
+              onPick={(r) => {
+                setRole(r);
+                setError(null);
+              }}
+            />}
           {result && (
             <div className="rounded-md border bg-muted/50 p-3 text-sm" role="status">
               <p>
-                <span className="font-medium">{result.email}</span>: {RESULT_TEXT[result.result]}
+                <span className="font-medium">{result.email}</span>:{" "}
+                {result.result === "already_invited" && !result.token ? "They were invited before and haven't joined yet. Ask whoever invited them, or a project owner, for the link." : RESULT_TEXT[result.result]}
               </p>
               {result.token && (
                 <div className="mt-2 flex gap-1.5">
@@ -122,5 +162,20 @@ export function InviteDialog({ projectId, projectName }: { projectId: string; pr
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A refusal from invite_person, in a box; for a role clash, a button to use the open invitation's role. */
+function InviteRefusal({ error, canPick, onPick }: { error: string; canPick: Role[]; onPick: (r: Role) => void }) {
+  const other = openInvitationRole(error);
+  return (
+    <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+      <p>{other ? `This address already has an open invitation as ${ROLE_TEXT[other].name.toLowerCase()}. To change the role, withdraw that invitation first.` : error}</p>
+      {other && canPick.includes(other) && (
+        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => onPick(other)}>
+          Invite as {ROLE_TEXT[other].name.toLowerCase()} instead
+        </Button>
+      )}
+    </div>
   );
 }

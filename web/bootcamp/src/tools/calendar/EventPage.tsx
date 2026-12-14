@@ -20,6 +20,7 @@ import { RichTextView } from "@/components/RichTextView";
 import { Comments } from "@/components/Comments";
 import { Boosts } from "@/components/Boosts";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useParticipantsByEvent } from "./data";
 import { formatEventWhen, zoneName } from "./when";
@@ -67,7 +68,9 @@ const EventDetail = observer(function EventDetail({ event, crumbs }: { event: Ev
     <PageCard
       crumbs={crumbs}
       actions={
-        mine && (
+        <>
+        <BookmarkButton kind="event" item={event.id} title={event.title} />
+        {mine && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Event options">
@@ -85,7 +88,8 @@ const EventDetail = observer(function EventDetail({ event, crumbs }: { event: Ev
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )
+        )}
+        </>
       }
     >
       <article className="mx-auto max-w-3xl">

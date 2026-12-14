@@ -15,15 +15,24 @@ export function useCategories() {
 }
 
 /** "📣 Announcement", or nothing when the message has no category. */
-export function CategoryLabel({ message, className }: { message: Messages; className?: string }) {
-  if (!message["category.name"]) return null;
+export const CategoryLabel = observer(function CategoryLabel({ message, className }: { message: Messages; className?: string }) {
+  // Read from the category list by the link, not from the dotted `category.name`/`.emoji`: after
+  // an edit changes or clears the category, the live record keeps the old dotted values until
+  // the page reloads (FEEDBACK.md). The list is the instant collection: no extra query.
+  const categories = useCategories();
+  const id = message.category.id;
+  if (!id) return null;
+  const c = categories.items.find((x) => x.id === id);
+  const name = c?.name ?? message["category.name"];
+  const emoji = c ? c.emoji : message["category.emoji"];
+  if (!name) return null;
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
-      {message["category.emoji"] && <span aria-hidden>{message["category.emoji"]}</span>}
-      {message["category.name"]}
+      {emoji && <span aria-hidden>{emoji}</span>}
+      {name}
     </span>
   );
-}
+});
 
 /** The opening words of a message body, as plain text. */
 export function excerpt(html: string | null | undefined, max = 220): string {

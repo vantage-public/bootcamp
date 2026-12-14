@@ -7,7 +7,7 @@ import { ToolTile, TileEmpty } from "@/components/ToolTile";
 import { useDb } from "@/lib/db";
 import { paths } from "@/lib/paths";
 import type { ToolTileProps } from "../types";
-import { ensureMediaCookie } from "../chat/media";
+import { ensureMediaCookie } from "@/lib/mediaCookie";
 import { isImage } from "./data";
 import { FileImage } from "./Items";
 

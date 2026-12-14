@@ -47,6 +47,9 @@ hook:
       if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
     }
     if record.notes != () { record.notes = html::sanitize(record.notes); }
+    // Clearing the notes: SurrealDB refuses a NULL in an option<string> field, so a patch with
+    // null is stored as "" (read as no notes).
+    if op != "insert" && record.notes == () && stored.notes != () { record.notes = ""; }
     record
   before_insert: |
     if record.project == () && record.todolist != () {

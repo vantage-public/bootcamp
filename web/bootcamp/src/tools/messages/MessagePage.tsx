@@ -20,6 +20,7 @@ import { RichTextView } from "@/components/RichTextView";
 import { Comments } from "@/components/Comments";
 import { Boosts } from "@/components/Boosts";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { CategoryLabel, ClientsSeeIt, canManage } from "./parts";
 
@@ -71,7 +72,9 @@ const MessageDetail = observer(function MessageDetail({ message, crumbs }: { mes
     <PageCard
       crumbs={crumbs}
       actions={
-        mine && (
+        <>
+        <BookmarkButton kind="message" item={message.id} title={message.subject} />
+        {mine && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Message options">
@@ -90,7 +93,8 @@ const MessageDetail = observer(function MessageDetail({ message, crumbs }: { mes
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        )
+        )}
+        </>
       }
     >
       <article className="mx-auto max-w-3xl">

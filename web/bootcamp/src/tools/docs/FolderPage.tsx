@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { MoveFromBasecamp } from "@/components/MoveFromBasecamp";
-import { ensureMediaCookie } from "../chat/media";
+import { ensureMediaCookie } from "@/lib/mediaCookie";
 import { SORTS, docsPaths, uploadFile, useFolderTree, type SortKey, type UploadProgress } from "./data";
 import { ItemRow, ItemTile } from "./Items";
 import { ItemActions, type DocsItem } from "./ItemActions";

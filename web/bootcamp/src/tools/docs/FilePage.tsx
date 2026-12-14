@@ -15,9 +15,10 @@ import { Button } from "@/components/ui/button";
 import { Comments } from "@/components/Comments";
 import { Boosts } from "@/components/Boosts";
 import { Avatar } from "@/components/Avatar";
-import { ensureMediaCookie } from "../chat/media";
+import { ensureMediaCookie } from "@/lib/mediaCookie";
 import { docsPaths, extension, fileUrl, formatSize, isImage, useFolderTree } from "./data";
 import { ItemActions } from "./ItemActions";
+import { BookmarkButton } from "@/components/BookmarkButton";
 import { FileImage } from "./Items";
 
 type Tree = ReturnType<typeof useFolderTree>;
@@ -60,7 +61,12 @@ const FileDetail = observer(function FileDetail({ upload, crumbs, tree }: { uplo
   const by = personOrName(byId, upload.uploaded_by.id, upload["uploaded_by.name"]);
   const image = isImage(upload.content_type);
   return (
-    <PageCard crumbs={crumbs} actions={team ? <ItemActions item={{ kind: "upload", row: upload }} tree={tree} onDeleted={() => navigate(docsPaths.folder(projectId, upload.folder.id ?? "", tree.root?.id))} /> : undefined}>
+    <PageCard crumbs={crumbs} actions={
+        <>
+          <BookmarkButton kind="upload" item={upload.id} title={upload.filename} />
+          {team && <ItemActions item={{ kind: "upload", row: upload }} tree={tree} onDeleted={() => navigate(docsPaths.folder(projectId, upload.folder.id ?? "", tree.root?.id))} />}
+        </>
+      }>
       <div className="mx-auto max-w-3xl">
         <div className="flex justify-center rounded-lg border bg-muted/30 p-3">
           {image ? (
