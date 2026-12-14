@@ -97,6 +97,11 @@ scenarios:
           set("comment", "comment:pat1", #{ project: "project:bakery", todo: "todo:menu", author: "person:pat", body: "Looks good" });
           set("message", "message:pat1", #{ project: "project:bakery", subject: "From the old board", author: "person:pat", client_visible: true });
           set("doc", "doc:pat1", #{ project: "project:bakery", title: "Old notes", author: "person:pat", client_visible: true });
+          set("event", "event:pat1", #{ project: "project:bakery", title: "Kickoff call", starts_at: "2026-12-20T10:00:00Z", client_visible: true });
+          set("event", "event:pat2", #{ project: "project:bakery", title: "Photo shoot", starts_at: "2026-12-21T10:00:00Z", client_visible: true });
+          set("event_participant", "event_participant:pat_kick", #{ project: "project:bakery", event: "event:pat1", person: "person:pat" });
+          set("event_participant", "event_participant:clara_kick", #{ project: "project:bakery", event: "event:pat1", person: "person:clara" });
+          set("event_participant", "event_participant:pat_only", #{ project: "project:bakery", event: "event:pat2", person: "person:pat" });
         do: { action: invite_person, args: { project: $bakery, email: "Pat@Client.test", role: client } }
         assert:
           - result.result == "invited"
@@ -125,6 +130,11 @@ scenarios:
           - bakery_members.count() == 3
           - bakery_members.where("person", "person:clara").count() == 1
           - bakery_invites.first().accepted_at != ()
+          # event participants (the event_participant hooks let only the hand-over do this):
+          # Pat's row on an event Clara is already on is dropped, the other one becomes Clara's
+          - table("event_participant").get("event_participant:pat_kick") == ()
+          - table("event_participant").where("event", "event:pat1").count() == 1
+          - table("event_participant").get("event_participant:pat_only").person == "person:clara"
         what_if: [team-member-accepts-a-placeholder-invitation, inviter-accepts-a-placeholder-invitation, placeholder-with-history-elsewhere]
 
   team-member-accepts-a-placeholder-invitation:

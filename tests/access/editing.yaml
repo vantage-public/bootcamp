@@ -165,6 +165,22 @@ cases:
     delete: true
     expect: refused
 
+  # The hand-over's own changes (drop a placeholder's duplicate row, point it at the acceptor) are
+  # allowed only inside accept_invitation / sign_up, never as a client's direct write.
+  - name: a client can't remove a placeholder from an event she's on
+    as: client.clara
+    table: event_participant
+    record: { id: "event_participant:review_pip" }
+    delete: true
+    expect: refused
+
+  - name: a client can't take a placeholder's place on an event
+    as: client.clara
+    table: event_participant
+    record: { id: "event_participant:review_pip" }
+    patch: { person: "person:clara" }
+    expect: refused
+
   - name: a team member of another project, client here, can't add to its event
     as: mixed.dan
     table: event_participant

@@ -74,6 +74,7 @@ CREATE event:interviews SET project = project:hiring, title = "First interviews"
 CREATE event:handover SET project = project:bakery, title = "Supplier call (moved)", starts_at = d"2026-12-18T09:00:00Z", ends_at = d"2026-12-18T09:30:00Z", client_visible = false, created_by = person:pip, created_at = d"2026-11-12T10:05:00Z";
 CREATE event_participant:review_ada SET project = project:bakery, event = event:review, person = person:ada;
 CREATE event_participant:review_clara SET project = project:bakery, event = event:review, person = person:clara;
+CREATE event_participant:review_pip SET project = project:bakery, event = event:review, person = person:pip;
 CREATE event_participant:retro_ada SET project = project:bakery, event = event:retro, person = person:ada;
 CREATE event_participant:retro_ben SET project = project:bakery, event = event:retro, person = person:ben;
 CREATE event_participant:interviews_ada SET project = project:hiring, event = event:interviews, person = person:ada;
