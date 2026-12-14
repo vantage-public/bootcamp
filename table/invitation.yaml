@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A pending invitation for an email that has no person yet. Signing up with that email, or
+# accepting it by token, turns it into a membership.
+datasource: bootcamp
+title: Invitation
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  email: { type: string, flags: [mandatory, title, searchable] }
+  role: { type: string, enum: [owner, member, client], default: member }
+  token: { type: string, flags: [hidden] }
+  invited_by: { type: string, label: Invited by, references: { table: person, kind: has_one, name: invited_by } }
+  invited_by.name: { type: string, label: Invited by }
+  created_at: { type: timestamp, time_precision: minutes, label: Sent }
+  accepted_at: { type: timestamp, time_precision: minutes, label: Accepted }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+    }
+    record

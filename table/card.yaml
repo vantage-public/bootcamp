@@ -1,0 +1,56 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: bootcamp
+title: Card
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  project.name: { type: string, label: Project }
+  card_column: { type: string, label: Column, flags: [mandatory], references: card_column }
+  card_column.name: { type: string, label: Column }
+  title: { type: string, flags: [mandatory, title, searchable] }
+  notes: { type: string }
+  due_on: { type: date, label: Due }
+  position: { type: int }
+  on_hold: { type: bool, label: On hold, default: false }
+  created_by: { type: string, label: Created by, references: { table: person, kind: has_one, name: created_by } }
+  created_by.name: { type: string, label: Created by }
+  created_at: { type: timestamp, time_precision: minutes, label: Created }
+  basecamp_id: { type: int, label: Basecamp id }
+  step_count: { type: int, label: Steps, rollup: { relation: steps, op: count } }
+  steps_done: { type: int, label: Steps done, rollup: { relation: steps, op: count, where: { done: true } } }
+  comment_count: { type: int, label: Comments, rollup: { relation: comments, op: count } }
+references:
+  assignees: { table: card_assignee, kind: has_many, foreign_key: card }
+  steps: { table: card_step, kind: has_many, foreign_key: card }
+  comments: { table: comment, kind: has_many, foreign_key: card }
+  boosts: { table: boost, kind: has_many, foreign_key: card }
+invariants:
+  # Team only: clients (person kind `client`) see no rows of this table and can't write it.
+  id:
+    script: |
+      if session.kind == "client" {
+        table.where("id", "is", null());
+        table.before_insert(|record| throw "Card tables and chat are for the team only");
+        table.before_update(|record| throw "Card tables and chat are for the team only");
+        table.before_delete(|id| throw "Card tables and chat are for the team only");
+      }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
+    }
+    if record.notes != () { record.notes = html::sanitize(record.notes); }
+    record
+  before_insert: |
+    if record.project == () && record.card_column != () {
+      let p = table("card_column").get(record.card_column);
+      if p != () { record.project = p.project; }
+    }
+    record
+  before_patch: |
+    if patch.card_column != () && patch.card_column != stored.card_column {
+      let p = table("card_column").get(patch.card_column);
+      if p != () { patch.project = p.project; }
+    }
+    patch

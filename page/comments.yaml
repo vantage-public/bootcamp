@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Comments
+body:
+  - kind: binder
+    name: comments
+    observe: comment
+    params:
+      columns: [body, author.name, project.name, client_visible, created_at]
+      default_sort: { column: created_at, direction: desc }

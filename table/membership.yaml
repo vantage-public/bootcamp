@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: bootcamp
+title: Membership
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project, flags: [title] }
+  person: { type: string, flags: [mandatory], references: person }
+  person.name: { type: string, label: Person }
+  person.email: { type: string, label: Email }
+  role: { type: string, enum: [owner, member, client], default: member }
+  created_at: { type: timestamp, time_precision: minutes, label: Joined }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+    }
+    record

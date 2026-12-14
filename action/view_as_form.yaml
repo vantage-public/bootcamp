@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: form
+dialog:
+  title: View as a person
+  description: The window shows what this person sees in the web app. Changes you make are real.
+  confirm_label: View as
+  size: sm
+form:
+  fields:
+    - name: person
+      label: Person
+      widget: dropdown
+      option_label: name
+      options: |
+        table("account").sort("name")

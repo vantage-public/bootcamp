@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Files
+body:
+  - kind: binder
+    name: uploads
+    observe: upload
+    params:
+      columns: [filename, folder.title, project.name, content_type, size, uploaded_by.name, created_at]
+      default_sort: { column: created_at, direction: desc }

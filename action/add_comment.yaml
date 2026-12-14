@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Comment on any item. `kind` names the item's table (todo, message, event, card, doc, upload)
+# and `item` its id. The comment hook copies the item's project and client visibility.
+kind: script
+label: Add comment
+params:
+  kind: { type: string }
+  item: { type: string }
+  body: { type: string }
+returns:
+  comment: { type: string }
+# atomic: the comment and its activity line land together.
+atomic: true
+body: |
+  let kinds = ["todo", "message", "event", "card", "doc", "upload"];
+  if !kinds.contains(args.kind) { fail("Comments go on a to-do, message, event, card, doc or file"); }
+  if args.body == () || html::text(args.body).len() == 0 { fail("Write something first"); }
+  let item = table(args.kind).get(args.item);
+  if item == () { fail("That item doesn't exist"); }
+  let me = session.person;
+  let c = #{ author: me, body: args.body, created_at: now() };
+  c[args.kind] = args.item;
+  let id = table("comment").insert(c);
+  let saved = table("comment").get(id);
+  let title = if args.kind == "message" { item.subject } else if args.kind == "upload" { item.filename } else { item.title };
+  let a = #{ project: saved.project, actor: me, verb: "commented", subject_kind: args.kind, comment: id,
+    summary: title, at: now(), client_visible: saved.client_visible };
+  a[args.kind] = args.item;
+  table("activity").insert(a);
+  let cid = `${id}`;
+  if !cid.contains(":") { cid = `comment:${cid}`; }
+  #{ comment: cid }

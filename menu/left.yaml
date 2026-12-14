@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./menu-schema-1.json
+# The desktop admin: one binder page per table, grouped by tool. People use the web app.
+title: Bootcamp admin
+items:
+  - section: Projects & people
+    icon: Briefcase
+    children:
+      - { page: projects, label: Projects, icon: Briefcase }
+      - { page: people, label: People, icon: Users }
+      - { page: memberships, label: Memberships, icon: UserCheck }
+      - { page: invitations, label: Invitations, icon: UserPlus }
+      - { page: stars, label: Stars, icon: Sparkles }
+      - { page: sessions, label: Sessions, icon: Key }
+  - section: To-dos
+    icon: ListChecks
+    children:
+      - { page: todolists, label: To-do lists, icon: ClipboardList }
+      - { page: todos, label: To-dos, icon: ListChecks }
+      - { page: todo_steps, label: To-do steps, icon: ClipboardCheck }
+      - { page: todo_assignees, label: To-do assignees, icon: User }
+  - section: Messages & calendar
+    icon: MessageSquare
+    children:
+      - { page: messages, label: Messages, icon: MessageSquare }
+      - { page: message_categories, label: Message categories, icon: Tags }
+      - { page: events, label: Events, icon: CalendarDays }
+      - { page: event_participants, label: Event participants, icon: User }
+      - { page: chat_lines, label: Chat, icon: MessageCircle }
+  - section: Card tables
+    icon: Kanban
+    children:
+      - { page: card_columns, label: Card columns, icon: LayoutGrid }
+      - { page: cards, label: Cards, icon: Kanban }
+      - { page: card_steps, label: Card steps, icon: ClipboardCheck }
+      - { page: card_assignees, label: Card assignees, icon: User }
+  - section: Docs & files
+    icon: Folder
+    children:
+      - { page: folders, label: Folders, icon: Folder }
+      - { page: docs, label: Docs, icon: FileText }
+      - { page: uploads, label: Files, icon: Files }
+  - section: Shared
+    icon: Activity
+    children:
+      - { page: activity, label: Activity, icon: Activity }
+      - { page: comments, label: Comments, icon: MessageCircle }
+      - { page: boosts, label: Boosts, icon: Sparkles }
+      - { page: bookmarks, label: Bookmarks, icon: BookOpen }

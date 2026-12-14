@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Messages
+body:
+  - kind: binder
+    name: messages
+    observe: message
+    params:
+      columns: [subject, category.name, project.name, author.name, pinned, client_visible, comment_count, created_at]
+      default_sort: { column: created_at, direction: desc }

@@ -1,0 +1,16 @@
+# Bootcamp: the desktop app is the admin back office; people use the web app (api/bootcamp.yaml).
+profiles:
+  local: { env_file: .env }  # the project's one env file; access tests need a declared profile
+layout: admin
+home: projects
+session:
+  table: session
+  identity: account
+  # A web session lasts 30 days (the session table's expires_at default). The desktop's own
+  # session and an assumed one ("view as") have no row.
+  valid: 'session.assumed || session.expires_at > now()'
+  fields:
+    person: {}   # the signed-in person's record id (person:…), read by every row rule
+    name: {}
+    kind: {}     # member | client: clients see only client_visible items
+  signed_out: [sign_in, sign_up, sign_in_form, sign_up_form]

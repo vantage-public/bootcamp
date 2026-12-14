@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One row per sign-in; the id is the SHA-256 of the token. Rows come only from session.create.
+datasource: auth
+title: Session
+columns:
+  id: { type: string, flags: [id] }
+  person: { type: string, flags: [mandatory], references: { table: account, kind: has_one, name: person } }
+  person.name: { type: string, label: Person }
+  name: { type: string }
+  kind: { type: string, enum: [member, client] }
+  expires_at: { type: timestamp, time_precision: minutes, label: Expires }

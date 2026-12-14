@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Docs & Files: each project has a root folder (no parent); folders nest.
+datasource: bootcamp
+title: Folder
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  parent: { type: string, label: Inside, references: { table: folder, kind: has_one, name: parent } }
+  parent.title: { type: string, label: Inside }
+  title: { type: string, flags: [mandatory, title, searchable] }
+  position: { type: int }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  created_by: { type: string, label: Created by, references: { table: person, kind: has_one, name: created_by } }
+  created_by.name: { type: string, label: Created by }
+  created_at: { type: timestamp, time_precision: minutes, label: Created }
+  basecamp_id: { type: int, label: Basecamp id }
+  doc_count: { type: int, label: Docs, rollup: { relation: docs, op: count } }
+  upload_count: { type: int, label: Files, rollup: { relation: uploads, op: count } }
+references:
+  folders: { table: folder, kind: has_many, foreign_key: parent }
+  docs: { table: doc, kind: has_many, foreign_key: folder }
+  uploads: { table: upload, kind: has_many, foreign_key: folder }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
+    }
+    record

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Link table: who takes part in an event.
+datasource: bootcamp
+title: Event participant
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  event: { type: string, flags: [mandatory], references: event }
+  event.title: { type: string, label: Event, flags: [title] }
+  person: { type: string, flags: [mandatory], references: person }
+  person.name: { type: string, label: Person }
+invariants:
+  # Clients see the participants of events they can see.
+  id:
+    script: |
+      if session.kind == "client" { table.with_condition(surreal::expr("event.client_visible = true")); }
+hook:
+  before_insert: |
+    if record.project == () && record.event != () {
+      let p = table("event").get(record.event);
+      if p != () { record.project = p.project; }
+    }
+    record

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Shared by every project.
+datasource: bootcamp
+title: Message category
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [mandatory, title, searchable] }
+  emoji: { type: string }
+  position: { type: int }
+  basecamp_id: { type: int, label: Basecamp id }

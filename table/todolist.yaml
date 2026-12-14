@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./table-schema-1.json
+datasource: bootcamp
+title: To-do list
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  name: { type: string, flags: [mandatory, title, searchable] }
+  description: { type: string }
+  position: { type: int }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  created_by: { type: string, label: Created by, references: { table: person, kind: has_one, name: created_by } }
+  created_by.name: { type: string, label: Created by }
+  created_at: { type: timestamp, time_precision: minutes, label: Created }
+  basecamp_id: { type: int, label: Basecamp id }
+  todo_count: { type: int, label: To-dos, rollup: { relation: todos, op: count } }
+  done_count: { type: int, label: Completed, rollup: { relation: todos, op: count, where: { completed: true } } }
+references:
+  todos: { table: todo, kind: has_many, foreign_key: todolist }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.created_at == () { record.created_at = now(); }
+      if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
+    }
+    if record.description != () { record.description = html::sanitize(record.description); }
+    record

@@ -1,0 +1,24 @@
+{
+  "person": [
+    { "id": "person:ada", "name": "Ada Moreno", "email": "ada@bootcamp.test", "kind": "member", "avatar_color": "#c0504d" },
+    { "id": "person:ben", "name": "Ben Okafor", "email": "ben@bootcamp.test", "kind": "member", "avatar_color": "#4f81bd" },
+    { "id": "person:clara", "name": "Clara Lind", "email": "clara@client.test", "kind": "client", "avatar_color": "#9bbb59" }
+  ],
+  "project": [
+    { "id": "project:bakery", "name": "Lind Bakery website", "archived": false, "created_by": "person:ada",
+      "memberships": [
+        { "id": "membership:bakery_ada", "person": "person:ada", "role": "owner" },
+        { "id": "membership:bakery_ben", "person": "person:ben", "role": "member" },
+        { "id": "membership:bakery_clara", "person": "person:clara", "role": "client" }
+      ]
+    }
+  ],
+  "todolist": [
+    { "id": "todolist:launch", "project": "project:bakery", "name": "Launch checklist", "position": 1, "client_visible": true,
+      "todos": [
+        { "id": "todo:menu", "project": "project:bakery", "title": "Approve the menu page", "position": 1, "completed": false, "created_by": "person:ada" }
+      ]
+    },
+    { "id": "todolist:internal", "project": "project:bakery", "name": "Behind the scenes", "position": 2, "client_visible": false }
+  ]
+}

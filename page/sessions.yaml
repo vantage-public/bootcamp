@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Sessions
+body:
+  - kind: binder
+    name: sessions
+    observe: session
+    params:
+      columns: [person.name, kind, expires_at]
+      default_sort: { column: expires_at, direction: desc }
+      allow_add: false
+      allow_edit: false

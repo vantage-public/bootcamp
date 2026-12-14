@@ -1,0 +1,107 @@
+# Core rules of chunk 01a: completing a to-do, inviting by email, creating a project.
+# Run as the desktop: the row rules are SurrealDB subqueries, which scenario tests can't run
+# (access is proven by tests/access/ instead).
+fixtures: demo
+vars:
+  menu: { record: todo, id: "todo:menu" }
+  bakery: { record: project, id: "project:bakery" }
+  menu_activity: { vista: activity, where: { todo: "todo:menu" } }
+  bakery_members: { vista: membership, where: { project: "project:bakery" } }
+  bakery_invites: { vista: invitation, where: { project: "project:bakery" } }
+
+scenarios:
+  complete-a-todo:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: Someone ticks "Approve the menu page"
+        do: { record: $menu, action: complete_todo }
+        assert:
+          - menu.completed == true
+          - menu.completed_at != ()
+          - menu_activity.count() == 1
+          - menu_activity.first().verb == "completed"
+          - menu_activity.first().client_visible == true
+        # open question: may a client tick a to-do assigned to them? (today: yes, if they can see it)
+        what_if: [already-complete, client-ticks-their-todo]
+      - step: They untick it again
+        clock: +5m
+        do: { record: $menu, action: reopen_todo }
+        assert:
+          - menu.completed == false
+          - menu.completed_at == ()
+          - menu.completed_by == ()
+          - menu_activity.count() == 2
+
+  already-complete:
+    steps:
+      - step: Ticking a to-do that is already complete is refused
+        before: |
+          set(menu, #{ completed: true });
+        fails: "already complete"
+
+  invite-by-email:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: Inviting an unknown email makes a pending invitation with a link token
+        do: { action: invite_person, args: { project: $bakery, email: "New.Person@Example.test", role: member } }
+        assert:
+          - result.result == "invited"
+          - result.token.len() == 24
+          - bakery_invites.count() == 1
+          - bakery_invites.first().email == "new.person@example.test"
+          - bakery_members.count() == 3
+        what_if: [invite-existing-person, invite-twice, invite-bad-email]
+      - step: Inviting the same email again reuses the open invitation
+        do: { action: invite_person, args: { project: $bakery, email: "new.person@example.test" } }
+        assert:
+          - result.result == "already_invited"
+          - bakery_invites.count() == 1
+
+  invite-existing-person:
+    steps:
+      - step: Inviting the email of someone who already has an account adds them at once
+        before: |
+          table("person").insert(#{ id: "person:dora", name: "Dora Vale", email: "dora@bootcamp.test", kind: "member" });
+        do: { action: invite_person, args: { project: $bakery, email: "dora@bootcamp.test" } }
+        assert:
+          - result.result == "member_added"
+          - bakery_members.count() == 4
+          - bakery_invites.count() == 0
+
+  invite-twice:
+    steps:
+      - step: Inviting someone who is already in the project changes nothing
+        do: { action: invite_person, args: { project: $bakery, email: "ben@bootcamp.test" } }
+        assert:
+          - result.result == "already_member"
+          - bakery_members.count() == 3
+
+  invite-bad-email:
+    steps:
+      - step: An address without @ is refused
+        do: { action: invite_person, args: { project: $bakery, email: "not-an-email" } }
+        fails: "valid email"
+
+  create-a-project:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: Ben starts a new project and becomes its owner
+        do: { action: create_project, args: { name: "Autumn menu", description: "New seasonal menu", owner: "person:ben" } }
+        assert:
+          - result.project != ()
+          - table("project").count() == 2
+          - table("membership").where("person", "person:ben").where("role", "owner").count() == 1
+          - table("card_column").count() == 4
+          - table("card_column").where("kind", "triage").count() == 1
+          - table("folder").count() == 1
+          - table("activity").where("verb", "created").count() == 1
+        what_if: [project-without-name]
+
+  project-without-name:
+    steps:
+      - step: A project needs a name
+        do: { action: create_project, args: { name: "  ", owner: "person:ben" } }
+        fails: "Give the project a name"

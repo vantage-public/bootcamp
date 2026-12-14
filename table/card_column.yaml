@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A column of a project's card table. Kind `triage` is the row on top; `not_now` and `done`
+# sit collapsed on the right.
+datasource: bootcamp
+title: Card column
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  name: { type: string, flags: [mandatory, title, searchable] }
+  color: { type: string, label: Colour }
+  position: { type: int }
+  kind: { type: string, enum: [triage, column, not_now, done], default: column }
+  basecamp_id: { type: int, label: Basecamp id }
+  card_count: { type: int, label: Cards, rollup: { relation: cards, op: count } }
+references:
+  cards: { table: card, kind: has_many, foreign_key: card_column }
+invariants:
+  # Team only: clients (person kind `client`) see no rows of this table and can't write it.
+  id:
+    script: |
+      if session.kind == "client" {
+        table.where("id", "is", null());
+        table.before_insert(|record| throw "Card tables and chat are for the team only");
+        table.before_update(|record| throw "Card tables and chat are for the team only");
+        table.before_delete(|id| throw "Card tables and chat are for the team only");
+      }

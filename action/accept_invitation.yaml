@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A signed-in person opens an invite link: the invitation becomes their membership.
+# Listed as an exception on the datasource's `project` rule (the person is not in the project
+# yet), so the body finds the invitation only by its secret token.
+kind: script
+label: Accept invitation
+params:
+  token: { type: string }
+returns:
+  project: { type: string }
+body: |
+  if args.token == () || args.token == "" { fail("This invitation link is incomplete"); }
+  let inv = table("invitation").where("token", args.token).first();
+  if inv == () { fail("This invitation doesn't exist or was withdrawn"); }
+  if inv.accepted_at != () { fail("This invitation was already used"); }
+  let me = session.person;
+  // atomic: the membership, the used invitation and the activity line land together.
+  atomic {
+    if table("membership").where("project", inv.project).where("person", me).count() == 0 {
+      table("membership").insert(#{ project: inv.project, person: me, role: inv.role, created_at: now() });
+      table("activity").insert(#{ project: inv.project, actor: me, verb: "joined", subject_kind: "project",
+        summary: `${session.name} joined the project`, at: now(), client_visible: true });
+    }
+    table("invitation").patch(inv.id, #{ accepted_at: now() });
+  };
+  #{ project: `${inv.project}` }

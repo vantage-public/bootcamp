@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# A subtask of a to-do, with its own assignee and due date.
+datasource: bootcamp
+title: To-do step
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, references: project }
+  todo: { type: string, label: To-do, flags: [mandatory], references: todo }
+  todo.title: { type: string, label: To-do }
+  title: { type: string, flags: [mandatory, title, searchable] }
+  assignee: { type: string, references: { table: person, kind: has_one, name: assignee } }
+  assignee.name: { type: string, label: Assignee }
+  due_on: { type: date, label: Due }
+  done: { type: bool, default: false }
+  position: { type: int }
+  basecamp_id: { type: int, label: Basecamp id }
+invariants:
+  # Clients see the steps of to-dos they can see.
+  id:
+    script: |
+      if session.kind == "client" { table.with_condition(surreal::expr("todo.todolist.client_visible = true")); }
+hook:
+  before_insert: |
+    if record.project == () && record.todo != () {
+      let p = table("todo").get(record.todo);
+      if p != () { record.project = p.project; }
+    }
+    record

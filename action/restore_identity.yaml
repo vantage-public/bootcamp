@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=./action-schema-1.json
+kind: script
+label: Back to admin
+body: |
+  session.restore();

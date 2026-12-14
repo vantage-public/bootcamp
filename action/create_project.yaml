@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# A new project: the creator becomes its owner, and every tool gets its starting rows (the
+# card table's triage, Not now and Done columns, the Docs & Files root folder).
+kind: script
+label: New project
+params:
+  name: { type: string }
+  description: { type: string, required: false }
+  owner: { type: string, required: false }   # desktop only: who owns it (the desktop is nobody)
+returns:
+  project: { type: string }
+# atomic: the project and its owner's membership must land together; the project rule checks
+# at commit that the creator is a member, and a project without an owner would be unreachable.
+atomic: true
+body: |
+  let name = args.name ?? "";
+  name.trim();
+  if name == "" { fail("Give the project a name"); }
+  let owner = if session.is_desktop() { args.owner } else { session.person };
+  if owner == () || owner == "" { fail("Pick who owns the project"); }
+  let p = table("project").insert(#{ name: name, description: args.description, archived: false,
+    created_by: owner, created_at: now() });
+  table("membership").insert(#{ project: p, person: owner, role: "owner", created_at: now() });
+  table("card_column").insert(#{ project: p, name: "Triage", kind: "triage", position: 0, color: "#a5a5a5" });
+  table("card_column").insert(#{ project: p, name: "To do", kind: "column", position: 1, color: "#4f81bd" });
+  table("card_column").insert(#{ project: p, name: "Not now", kind: "not_now", position: 8 });
+  table("card_column").insert(#{ project: p, name: "Done", kind: "done", position: 9, color: "#9bbb59" });
+  table("folder").insert(#{ project: p, title: "Docs & Files", position: 0, client_visible: true, created_by: owner, created_at: now() });
+  table("activity").insert(#{ project: p, actor: owner, verb: "created", subject_kind: "project",
+    summary: `Started the project ${name}`, at: now(), client_visible: true });
+  let pid = `${p}`;
+  if !pid.contains(":") { pid = `project:${pid}`; }
+  #{ project: pid }

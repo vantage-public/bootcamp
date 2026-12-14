@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Bookmarks
+body:
+  - kind: binder
+    name: bookmarks
+    observe: bookmark
+    params:
+      columns: [title, subject_kind, person.name, project.name, created_at]
+      default_sort: { column: created_at, direction: desc }

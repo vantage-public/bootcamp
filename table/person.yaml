@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# People as every signed-in person sees them: no password column. The same rows as `account`.
+datasource: bootcamp
+title: Person
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [mandatory, title, searchable] }
+  email: { type: string, flags: [searchable] }
+  title: { type: string, label: Job title }
+  avatar_color: { type: string, label: Avatar colour }
+  kind: { type: string, enum: [member, client], default: member }
+  created_at: { type: timestamp, time_precision: minutes, label: Joined }
+  basecamp_id: { type: int, label: Basecamp id }
+  placeholder: { type: bool, label: Not signed up yet, default: false }   # made by a move from Basecamp
+references:
+  memberships: { table: membership, kind: has_many, foreign_key: person }
+invariants:
+  # A person sees themselves and the people they share a project with. They may edit only their
+  # own row and never its kind or email; people are created by sign-up (account) or by a move.
+  id:
+    script: |
+      let me = session.person;
+      let key = me;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("(id = type::record('person', {}) OR id IN (SELECT VALUE person FROM membership WHERE project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}))))", [key, key]));
+      table.before_insert(|record| throw "People join by signing up or by invitation");
+      table.before_update(|record, stored| {
+        if stored.id != me { throw "You can change only your own profile"; }
+        if record.kind != stored.kind || record.email != stored.email { throw "Kind and email can't be changed here"; }
+      });
+      table.before_delete(|id| throw "People can't be deleted here");
+    exceptions:
+      # invite_person looks an invitee up by email to give an existing person a membership.
+      - { type: action, name: invite_person }
+      # sign_up runs signed out and writes memberships, which link to person.
+      - { type: action, name: sign_up }

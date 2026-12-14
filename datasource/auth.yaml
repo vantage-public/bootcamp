@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# Same local SurrealDB as `bootcamp`, without row rules: the sign-in identity table (`account`)
+# and the session table live here, as Vantage requires.
+type: surreal-db
+description: People's sign-in and sessions (local SurrealDB from composer.yaml).
+url: cbor://root:root@surrealdb:8000
+namespace: main
+database: main

@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# One line of a project's activity feed, written by the actions and hooks that change data.
+# `subject_kind` names which item link is set.
+datasource: bootcamp
+title: Activity
+columns:
+  id: { type: string, flags: [id] }
+  project: { type: string, flags: [mandatory], references: project }
+  project.name: { type: string, label: Project }
+  actor: { type: string, references: { table: person, kind: has_one, name: actor } }
+  actor.name: { type: string, label: Who }
+  verb: { type: string, enum: [created, completed, reopened, commented, moved, updated, archived, invited, joined, uploaded, boosted] }
+  subject_kind: { type: string, label: Item kind, enum: [project, todolist, todo, message, event, card, doc, upload, folder, comment, chat_line] }
+  summary: { type: string, flags: [title, searchable] }
+  at: { type: timestamp, time_precision: minutes, label: When }
+  client_visible: { type: bool, label: Clients see it, default: false }
+  todolist: { type: string, label: To-do list, references: todolist }
+  todo: { type: string, label: To-do, references: todo }
+  message: { type: string, references: message }
+  event: { type: string, references: event }
+  card: { type: string, references: card }
+  doc: { type: string, references: doc }
+  upload: { type: string, label: File, references: upload }
+  folder: { type: string, references: folder }
+  comment: { type: string, references: comment }
+hook:
+  normalise: |
+    if op == "insert" {
+      if record.at == () { record.at = now(); }
+    }
+    record

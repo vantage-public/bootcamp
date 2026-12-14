@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Boosts
+body:
+  - kind: binder
+    name: boosts
+    observe: boost
+    params:
+      columns: [content, author.name, client_visible, created_at]
+      default_sort: { column: created_at, direction: desc }

@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The sign-in identity table (application.yaml session.identity). Only the desktop and the
+# `session` built-ins reach it; everything else links to `person`, a second key over the same rows.
+datasource: auth
+table: person
+title: Account
+columns:
+  id: { type: string, flags: [id] }
+  name: { type: string, flags: [mandatory, title, searchable] }
+  email: { type: string, flags: [searchable] }   # optional: people moved from Basecamp may have none
+  title: { type: string, label: Job title }
+  avatar_color: { type: string, label: Avatar colour }
+  kind: { type: string, enum: [member, client], default: member }
+  password_hash: { type: string, flags: [hidden] }
+  created_at: { type: timestamp, time_precision: minutes, label: Joined }
+  basecamp_id: { type: int, label: Basecamp id }
+  placeholder: { type: bool, label: Not signed up yet, default: false }   # made by a move; sign_up claims it

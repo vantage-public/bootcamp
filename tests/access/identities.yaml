@@ -1,0 +1,9 @@
+# Demo people from tests/seed.surql, signed in through the real sign_in action.
+# Ada (owner) and Ben (member) are in both projects; Clara is a client of the bakery project.
+member:
+  ada: { sign_in: { action: sign_in, params: { email: ada@bootcamp.test, password: bootcamp123 } } }
+  ben: { sign_in: { action: sign_in, params: { email: ben@bootcamp.test, password: bootcamp123 } } }
+client:
+  clara: { sign_in: { action: sign_in, params: { email: clara@client.test, password: bootcamp123 } } }
+nobody:
+  wrong_password: { sign_in: { action: sign_in, params: { email: ada@bootcamp.test, password: not-it } } }

@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./page-schema-1.json
+title: Memberships
+body:
+  - kind: binder
+    name: memberships
+    observe: membership
+    params:
+      columns: [project.name, person.name, person.email, role, created_at]
+      default_sort: { column: created_at, direction: desc }
