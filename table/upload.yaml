@@ -29,6 +29,12 @@ hook:
       if record.created_at == () { record.created_at = now(); }
       if record.uploaded_by == () && session != () && session.person != () { record.uploaded_by = session.person; }
     }
+    // A file's type is kept only when it is safe to serve (lib/filetype.rhai): no HTML or SVG.
+    // This covers every write path (start_upload, the move, a direct patch of content_type).
+    if record.content_type != () {
+      import "filetype" as filetype;
+      record.content_type = filetype::safe_content_type(record.content_type);
+    }
     record
   before_insert: |
     if record.project == () && record.folder != () {

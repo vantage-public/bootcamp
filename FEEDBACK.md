@@ -104,3 +104,10 @@
 - Tried: `atomic: true` on an action calling `table("chat_line").action("presign_put", …)` after the insert.
 - Happened: "actions can't be called inside atomic".
 - Workaround: no `atomic:`; the body catches a failed `presign_put` and deletes the row itself.
+
+## Live `uploads` lists re-query in a loop after a write (SurrealDB, rows with a binary column)
+
+- Wanted: Docs & Files folders that stay current (live) without load while nobody writes.
+- Tried: the `uploads` entity (table `upload`, a `file: binary` column, a `comment_count` rollup, a `with_condition` row rule) listed by folder in a few open pages; one row inserted with bytes.
+- Happened: 2026-12-14 10:35:50-10:36:32 the API made 27-51 `upload` queries a second with no writes and no client frames: two `LIMIT 100` windows over all the session's uploads (no folder filter, no sort) and three gets, every ~70 ms; the API feed warned "entity `uploads` made 562 background queries in the last minute". It stopped after the row was deleted and two idle browser sessions closed. Earlier in the day the same pattern reached ~20,000 gets a minute. Repeating the insert later gave only one burst of ~130 queries (4 watchers) and then quiet, so the trigger isn't pinned down. Even the burst is large for one insert.
+- Workaround: none in the app (no screen opens an unfiltered `uploads` list); measured in NOTES.md. A way to see which live list a background query belongs to (client, entity, where) in the API feed would make this traceable.

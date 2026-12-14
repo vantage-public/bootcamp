@@ -3,6 +3,11 @@ profiles:
   local: { env_file: .env }  # the project's one env file; access tests need a declared profile
 layout: admin
 home: projects
+# Signed PUT URLs for uploads from the web app (start_upload → presign_put). The page keeps only
+# the URL's path and query, so base_url is only the desktop's guess of the API's address.
+files_route:
+  base_url: http://127.0.0.1:56732
+  secret: ${secret.files_route_key}   # SECRET_FILES_ROUTE_KEY in .env, 32+ random bytes
 session:
   table: session
   identity: account

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Step 2 of a file upload: checks the bytes the browser PUT arrived whole, then writes the
+# "uploaded" activity line. A file whose bytes are missing or short is refused (the web app
+# deletes its row and says so).
+kind: script
+label: Confirm upload
+params:
+  id: { type: string }
+returns:
+  id: { type: string }
+  size: { type: int }
+body: |
+  let uploads = table("upload");
+  // first() reads like a list: without the bytes.
+  let u = uploads.where("id", args.id).first();
+  if u == () { fail("No such file"); }
+  if `${u.uploaded_by}` != `${session.person}` && !session.is_desktop() { fail("Only the person uploading it can confirm a file"); }
+  let head = uploads.action("head", #{ id: u.id, column: "file" });
+  if head == () { fail("The file didn't arrive; try uploading it again"); }
+  if head.size != u.size { fail(`Only ${head.size} of ${u.size} bytes arrived; try uploading it again`); }
+  let seen = table("activity").where("upload", u.id).where("verb", "uploaded").first();
+  if seen == () {
+    table("activity").insert(#{ project: u.project, actor: session.person, verb: "uploaded", subject_kind: "upload",
+      upload: u.id, summary: u.filename, at: now(), client_visible: u.client_visible });
+  }
+  #{ id: args.id, size: head.size }

@@ -226,8 +226,12 @@ actions: [
   # Move from Basecamp (team only; each body refuses clients): pick a twin, list a tool's
   # items still in Basecamp, move one.
   basecamp_projects, link_basecamp_project, basecamp_items, move_from_basecamp,
-  # "Visible to clients" on an item, carried to its comments, boosts and activity.
-  set_client_visible]
+  # Card table (team only): add with an activity line, drag (move_card), delete with what
+  # hangs on it; a deleted column's cards go to triage.
+  add_card, move_card, delete_card, delete_card_column,
+  # Docs & files: new doc, upload (start, PUT the bytes, confirm), "Visible to clients",
+  # delete (a folder with everything inside).
+  add_doc, start_upload, confirm_upload, set_client_visible, delete_docs_item]
 
 media:
   # `signed_in` reads the row by id as the request's session, through every row rule: a

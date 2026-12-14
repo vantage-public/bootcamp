@@ -68,3 +68,41 @@ upper bounds.
 - Next month / previous month: one new set of 4 (events, participants, to-dos, steps) per range.
 - The project page opened every tile's queries twice in one load (the whole page mounted twice:
   memberships, stars, every tile, activity). Not in these tools; reported to the lead.
+
+### Card table, Docs & Files (implementer D, 2026-12-14)
+
+Same method (frames the page sends after a full load, as Ada in the bakery, in a private browser
+context). "Shell + project" is 7: the shell's 4 plus memberships, project and the notifications
+count since the last read. Server times from `query_stats` (busy server, others testing).
+
+| screen | queries on open (shell + project + screen) | repeats | settled, cold load | idle (20 s) | changed |
+|---|---|---|---|---|---|
+| Card table | 7 + 3 (columns, cards, card assignees: whole board) | none | 210-260 ms; card/column windows 4-5 ms on the server | 0 | - |
+| Card | 7 + 7 (card, columns for the "Column" picker, assignees, steps, boosts, comments, comment boosts) | none | 210-300 ms | 0 | - |
+| Docs & Files root | 7 + 4 (folder tree, sub-folders, docs, files of the root) | none | 215-325 ms; folder/doc/upload windows 3-4 ms | 0 | contents open only once the tree names the root (was 3 throw-away queries on `folder:none` first) |
+| Folder | 7 + 4 (same) | none | 240-315 ms; SPA from the root 124 ms (3 queries: the tree is kept) | 0 | - |
+| Doc | 7 + 5 (folder tree for breadcrumbs, doc, boosts, comments, comment boosts) | none | ~250 ms | 0 | "edited" shown only when edited a minute or more after creation |
+| File | 7 + 4 (folder tree, file, boosts, comments) + the image itself on `/media/uploads/` | none | 210-240 ms | 0 | images retry a few times (4 s, 8 s, 16 s, 32 s) when the row arrives before its bytes |
+| Tiles on the project page | Card Table 1 (columns with counts), Docs & Files 2 (latest 4 docs, latest 6 files) | | | | |
+
+- Drag a card: one `move_card` run (it renumbers the section and writes the move line in one
+  atomic block); another viewer's board moved within about a second, no reload (checked with
+  Ada dragging and Ben watching).
+- The `upload` get storm (lead's report: ~20,000 gets a minute). Measured with `query_log` on:
+  - Before: 10:35:50-10:36:32, 1,615 then 3,052 `upload` queries a minute (27-51/s: two
+    `LIMIT 100` windows over all of Ada's uploads, no folder filter and no sort, plus ~3 gets,
+    every ~70 ms) with no writes and no frames from any Docs page; the API feed said
+    "entity `uploads` made 562 background queries in the last minute". None of our screens opens
+    an unfiltered `uploads` collection (every one is by folder, by project with limit 6, or by
+    id), so these are the server's own re-evaluations. It started right after a row with bytes was
+    inserted while uploads lists were open, and stopped ~10 s after that row was deleted and two
+    of my leftover browser contexts (Ada on Home, Ben on the card table) were closed.
+  - After, same probe repeated with a Docs folder and a file page open: inserting a row (with or
+    without bytes) gives one burst of ~130 `upload` queries over 0.5 s (4 watchers, each
+    re-reading), then 0; 20 `upload` queries a minute in total afterwards. Real uploads (4 files)
+    and a chat attachment through the browser: same short bursts, no sustained loop.
+  - Client side: no screen sends a frame while idle except whole reopen sets after a `resync`
+    (an API reload caused by others' saves). The file page sends 4 queries once; a failed image
+    (row there, bytes not yet) now retries at most 4 times, in docs and in chat.
+  - Not reproduced on demand, so the loop's trigger isn't pinned down: a Vantage-side
+    re-evaluation of live `uploads` lists after a write (FEEDBACK.md).

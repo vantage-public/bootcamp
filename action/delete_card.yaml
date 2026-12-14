@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Deletes a card with everything hanging on it: steps, assignee links, comments (and their
+# boosts), boosts, activity lines and anyone's bookmarks of it. Anyone on the project's team may
+# (the card rule hides cards from everyone else, so `get` finds nothing for them). An exception
+# on the comment, boost and bookmark rules, which let only a row's own author or person delete it.
+kind: script
+label: Delete card
+params:
+  card: { type: string }
+returns:
+  deleted: { type: bool }
+body: |
+  let c = table("card").get(args.card);
+  if c == () { fail("That card doesn't exist"); }
+  atomic {
+    for x in table("comment").where("card", c.id).list() {
+      for b in table("boost").where("comment", x.id).list() { table("boost").delete(b.id); }
+      for a in table("activity").where("comment", x.id).list() { table("activity").delete(a.id); }
+      table("comment").delete(x.id);
+    }
+    for b in table("boost").where("card", c.id).list() { table("boost").delete(b.id); }
+    for a in table("activity").where("card", c.id).list() { table("activity").delete(a.id); }
+    for k in table("bookmark").where("card", c.id).list() { table("bookmark").delete(k.id); }
+    for s in table("card_step").where("card", c.id).list() { table("card_step").delete(s.id); }
+    for a in table("card_assignee").where("card", c.id).list() { table("card_assignee").delete(a.id); }
+    table("card").delete(c.id);
+  };
+  #{ deleted: true }
