@@ -83,3 +83,24 @@
 - Tried: editing sources under `web/bootcamp/src` with the container running.
 - Happened: `web_dev_status` stayed `building` and never left it; `dist/` went stale and the page showed only "Bootcamp is starting…". Seen at 09:13 on 2026-12-14.
 - Workaround: `web_dev_stop`, then `web_dev_start`. Each later occurrence is added below with its time.
+
+## `table.where(col, session.x)` on a SurrealDB record column matches nothing
+
+- Wanted: a private table (bookmarks, stars) where each person sees and writes only their own rows: `table.where("person", session.person)`, with `person` a `references: person` column holding a record link.
+- Tried: that rule on `bookmark`, `star` and a new `notification_read`, reading and inserting over the API as a signed-in person and through `run_data_script` with a session.
+- Happened: the person's own rows don't list (0 rows), and an insert with `person` set to the caller fails with "the write failed: record does not belong to this set". The value seems to be compared as text against the record link.
+- Workaround: `table.with_condition(surreal::expr("person = type::record('person', {})", [key]))` with the record key. A rule `where` that casts a `table:key` text to a record for `references:` columns would keep the simple form working.
+
+## A web patch with `null` can't clear an optional SurrealDB field
+
+- Wanted: clear an optional value from the web app, e.g. an event's notes or end time, a message's category: `event.patch({ notes: null })`.
+- Tried: that patch through `@vantage-ui/client` 0.7.4 on the `events` entity (field `notes` is `option<string>` in SurrealDB).
+- Happened: refused, "Couldn't coerce value for field `notes` … Expected `none | string` but found `NULL`" (API feed, 2026-12-14 10:25). SurrealDB wants NONE for an absent value; the null travels as NULL.
+- Workaround: write "" for text; an event with no end is saved with end = start and every view reads that as "no end"; a message's category can be changed but not removed. Writing a JSON null to an `option<…>` field as NONE would fix it (the to-do page's "clear notes" patch has the same problem).
+
+## `presign_put` can't run in an `atomic:` action
+
+- Wanted: one atomic action that makes a file's row and signs its PUT URL, so a failed signing leaves no row behind.
+- Tried: `atomic: true` on an action calling `table("chat_line").action("presign_put", …)` after the insert.
+- Happened: "actions can't be called inside atomic".
+- Workaround: no `atomic:`; the body catches a failed `presign_put` and deletes the row itself.

@@ -226,6 +226,7 @@ DEFINE FIELD IF NOT EXISTS created_at ON chat_line TYPE datetime DEFAULT time::n
 DEFINE FIELD IF NOT EXISTS file ON chat_line TYPE option<bytes>;
 DEFINE FIELD IF NOT EXISTS filename ON chat_line TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS content_type ON chat_line TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS size ON chat_line TYPE option<int>;
 DEFINE FIELD IF NOT EXISTS basecamp_id ON chat_line TYPE option<int>;
 DEFINE INDEX IF NOT EXISTS chat_line_at ON chat_line FIELDS project, created_at;
 
@@ -292,6 +293,12 @@ DEFINE FIELD IF NOT EXISTS card ON bookmark TYPE option<record<card>>;
 DEFINE FIELD IF NOT EXISTS doc ON bookmark TYPE option<record<doc>>;
 DEFINE FIELD IF NOT EXISTS upload ON bookmark TYPE option<record<upload>>;
 DEFINE INDEX IF NOT EXISTS bookmark_person ON bookmark FIELDS person;
+
+-- When each person last looked at their notifications (one row per person; private).
+DEFINE TABLE IF NOT EXISTS notification_read SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS person ON notification_read TYPE record<person>;
+DEFINE FIELD IF NOT EXISTS seen_at ON notification_read TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS notification_read_person ON notification_read FIELDS person UNIQUE;
 
 -- Moves from Basecamp: basecamp_id is optional and unique when set, so a re-run skips copied items.
 DEFINE FIELD IF NOT EXISTS basecamp_id ON message_category TYPE option<int>;
