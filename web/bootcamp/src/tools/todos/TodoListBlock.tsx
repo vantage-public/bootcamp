@@ -72,7 +72,7 @@ export const TodoListBlock = observer(function TodoListBlock({ list, projectId, 
         </span>
         {!isClient && list.client_visible && (
           <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-900" title="Clients can see this list">
-            <Eye className="size-3" /> Clients see it
+            <Eye className="size-3" /> Visible to clients
           </span>
         )}
         {!isClient && (

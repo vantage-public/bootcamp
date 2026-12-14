@@ -114,7 +114,7 @@ const MessageForm = observer(function MessageForm({ message }: { message?: Messa
         </CategoryChip>
         {categories.items.map((c) => (
           <CategoryChip key={c.id} on={category === c.id} onClick={() => setCategory(c.id)}>
-            {c.emoji && <span aria-hidden>{c.emoji}</span>} {c.name}
+            {c.emoji && <span aria-hidden className="mr-1">{c.emoji}</span>} {c.name}
           </CategoryChip>
         ))}
       </div>
@@ -127,7 +127,7 @@ const MessageForm = observer(function MessageForm({ message }: { message?: Messa
         maxLength={200}
         className="w-full border-b bg-transparent pb-2 text-3xl font-bold tracking-tight placeholder:text-muted-foreground/60 focus:border-ring focus:outline-none"
       />
-      <RichTextEditor value={body} onChange={setBody} placeholder="Write away…" className="[&_.ProseMirror]:min-h-48" />
+      <RichTextEditor value={body} onChange={setBody} placeholder="Write your message…" className="[&_.ProseMirror]:min-h-48" />
       <div className="flex flex-col gap-2 text-sm">
         {!isClient && (
           <label className="flex items-center gap-2">
@@ -144,7 +144,7 @@ const MessageForm = observer(function MessageForm({ message }: { message?: Messa
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className="flex gap-2">
         <Button type="submit" disabled={busy || !subject.trim()}>
-          {busy ? "Saving…" : message ? "Save changes" : "Post this message"}
+          {busy ? "Saving…" : message ? "Save changes" : "Post message"}
         </Button>
         <Button type="button" variant="ghost" onClick={() => navigate(message ? paths.message(projectId, message.id) : paths.messages(projectId))}>
           Cancel

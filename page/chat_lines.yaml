@@ -5,5 +5,9 @@ body:
     name: chat_lines
     observe: chat_line
     params:
-      columns: [body, author.name, project.name, created_at]
+      columns:
+        body: { label: Line }
+        author.name: { label: By }
+        project.name: { label: Project }
+        created_at: { label: Posted, render: relative }
       default_sort: { column: created_at, direction: desc }

@@ -323,6 +323,31 @@ scenarios:
         do: { action: revoke_invitation, args: { invitation: "invitation:eve" } }
         fails: "Only its sender or a project owner"
 
+  add-a-todolist:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: A new to-do list lands with its activity line
+        do: { action: add_todolist, args: { project: "project:bakery", name: "  Opening week  ", position: 3, client_visible: true } }
+        assert:
+          - result.todolist != ()
+          - table("todolist").where("name", "Opening week").count() == 1
+          - table("todolist").where("name", "Opening week").first().client_visible == true
+          - table("activity").where("subject_kind", "todolist").where("summary", "Opening week").count() == 1
+        what_if: [todolist-without-name]
+      - step: Hiding "Launch checklist" from clients hides its to-dos' comments and lines too
+        do: { action: set_client_visible, args: { kind: "todolist", id: "todolist:launch", visible: false } }
+        assert:
+          - table("todolist").get("todolist:launch").client_visible == false
+          - table("comment").where("todo", "todo:menu").where("client_visible", true).count() == 0
+          - table("activity").where("todo", "todo:menu").where("client_visible", true).count() == 0
+
+  todolist-without-name:
+    steps:
+      - step: A list needs a name
+        do: { action: add_todolist, args: { project: "project:bakery", name: " " } }
+        fails: "Give the list a name"
+
   create-a-project:
     session: desktop
     clock: 2026-12-14T10:00:00Z

@@ -14,7 +14,7 @@ columns:
   size: { type: int, label: Size (bytes) }
   file: { type: binary }
   position: { type: int }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   uploaded_by: { type: string, label: Uploaded by, references: { table: person, kind: has_one, name: uploaded_by } }
   uploaded_by.name: { type: string, label: Uploaded by }
   created_at: { type: timestamp, time_precision: minutes, label: Uploaded }

@@ -8,7 +8,7 @@ columns:
   name: { type: string, flags: [mandatory, title, searchable] }
   description: { type: string }
   position: { type: int }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   created_by: { type: string, label: Created by, references: { table: person, kind: has_one, name: created_by } }
   created_by.name: { type: string, label: Created by }
   created_at: { type: timestamp, time_precision: minutes, label: Created }
@@ -17,6 +17,18 @@ columns:
   done_count: { type: int, label: Completed, rollup: { relation: todos, op: count, where: { completed: true } } }
 references:
   todos: { table: todo, kind: has_many, foreign_key: todolist }
+invariants:
+  # Who made the list never changes: it decides whose notifications the list's own lines feed
+  # (table/notification.yaml). The only path that moves it is the placeholder hand-over
+  # (lib/claim.rhai), run by accept_invitation and sign_up with the invitation's token.
+  created_by:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.created_by}` != `${stored.created_by}` { throw "Who made a to-do list can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {

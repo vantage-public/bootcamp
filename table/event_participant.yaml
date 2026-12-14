@@ -35,4 +35,36 @@ hook:
       let p = table("event").get(record.event);
       if p != () { record.project = p.project; }
     }
+    // Who takes part is changed by the project's team only, never by a client (lib/team.rhai).
+    import "team" as team;
+    let why = team::team_refusal(table("membership"), session, record.project, "Changes to who takes part in an event");
+    if why != () { throw why; }
     record
+  validate: |
+    if op != "insert" && session != () && session.person != () {
+      // The placeholder hand-over (lib/claim.rhai, inside accept_invitation, which a client may
+      // run) points a placeholder's row at the accepting person; nothing else may change.
+      let handover = false;
+      if `${record.person}` == `${session.person}` && `${stored.person}` != `${session.person}`
+        && `${record.event}` == `${stored.event}` {
+        let ph = table("person").get(stored.person);
+        handover = ph != () && ph.placeholder == true;
+      }
+      if !handover {
+        import "team" as team;
+        let why = team::team_refusal(table("membership"), session, stored.project, "Changes to who takes part in an event");
+        if why != () { throw why; }
+      }
+    }
+  before_delete: |
+    if session != () && session.person != () {
+      // The hand-over drops a placeholder's row when the accepting person already takes part.
+      let ph = table("person").get(row.person);
+      let dup = ph != () && ph.placeholder == true
+        && table("event_participant").where("event", row.event).where("person", session.person).count() > 0;
+      if !dup {
+        import "team" as team;
+        let why = team::team_refusal(table("membership"), session, row.project, "Changes to who takes part in an event");
+        if why != () { throw why; }
+      }
+    }

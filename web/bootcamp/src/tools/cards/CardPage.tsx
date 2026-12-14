@@ -174,7 +174,7 @@ const CardDetail = observer(function CardDetail({ card, crumbs, projectId }: { c
           </dd>
           <dt className="pt-1.5 font-medium text-muted-foreground">Assigned to</dt>
           <dd>
-            <PersonPicker projectId={projectId} value={assignees.map((a) => a.person.id)} onChange={(ids) => void setAssignees(ids)} membersOnly placeholder="Type names to assign…" />
+            <PersonPicker projectId={projectId} value={assignees.map((a) => a.person.id)} known={assignees.map((a) => a.person)} onChange={(ids) => void setAssignees(ids)} membersOnly placeholder="Assign people…" />
           </dd>
           <dt className="pt-1.5 font-medium text-muted-foreground">Due on</dt>
           <dd>
@@ -184,7 +184,7 @@ const CardDetail = observer(function CardDetail({ card, crumbs, projectId }: { c
           <dd>
             {editingNotes ? (
               <div>
-                <RichTextEditor value={notes} onChange={setNotes} autoFocus placeholder="Add extra details…" />
+                <RichTextEditor value={notes} onChange={setNotes} autoFocus placeholder="Notes (optional)…" />
                 <div className="mt-2 flex gap-2">
                   <Button
                     size="sm"

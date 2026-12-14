@@ -18,13 +18,16 @@ interface Props {
   /** Leave clients out (team-only items). */
   membersOnly?: boolean;
   placeholder?: string;
+  /** People already picked, as the caller read them (dotted names): shown when they aren't
+   *  project members, e.g. a Basecamp person moved in as a placeholder. */
+  known?: PersonLite[];
   /** A custom trigger; default shows the picked people as chips. */
   children?: ReactNode;
   className?: string;
 }
 
 /** Pick people from a project's members: a popover with a type-to-narrow list. */
-export const PersonPicker = observer(function PersonPicker({ projectId, value, onChange, single, membersOnly, placeholder = "Type names to assign…", children, className }: Props) {
+export const PersonPicker = observer(function PersonPicker({ projectId, value, onChange, single, membersOnly, placeholder = "Assign people…", known, children, className }: Props) {
   const { members } = useProjectMembers(projectId);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -32,7 +35,7 @@ export const PersonPicker = observer(function PersonPicker({ projectId, value, o
   // Narrowing the member list as the person types is a local pick-list, not a data query:
   // the project's members are all loaded.
   const shown = q ? list.filter((m) => m.name.toLowerCase().includes(q.toLowerCase())) : list;
-  const picked = value.map((id) => members.find((m) => m.id === id)).filter((p): p is PersonLite & { role: string | null } => !!p);
+  const picked = value.map((id) => members.find((m) => m.id === id) ?? known?.find((k) => k.id === id)).filter((p): p is PersonLite => !!p);
 
   function toggle(id: string) {
     if (single) {

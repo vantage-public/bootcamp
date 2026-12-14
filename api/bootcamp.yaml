@@ -48,6 +48,11 @@ entities:
   # To-dos
   - name: todolists
     observe: todolist
+    # New lists come through add_todolist (project, maker, activity line); project and
+    # created_by never change, "Visible to clients" only through set_client_visible (the
+    # comments, boosts and activity lines of its to-dos follow).
+    deny: { actions: [insert] }
+    writable: [name, description, position]
     params:
       columns: [project, name, description, position, client_visible, created_by, created_by.name, created_at, basecamp_id, todo_count, done_count]
       filter: [project, client_visible, basecamp_id]
@@ -121,6 +126,10 @@ entities:
       default_sort: position
   - name: cards
     observe: card
+    # New cards come through add_card; project and created_by never change (the project
+    # follows the column, stamped by the card hook).
+    deny: { actions: [insert] }
+    writable: [card_column, title, notes, due_on, position, on_hold]
     params:
       columns: [project, card_column, card_column.name, title, notes, due_on, position, on_hold, created_by, created_by.name, created_at, basecamp_id, step_count, steps_done, comment_count]
       filter: [project, card_column, on_hold, due_on, basecamp_id, title]
@@ -231,7 +240,7 @@ actions: [
   search_items,
   # Chat: attach a file to a new line (signed PUT, then a check of the bytes).
   start_chat_upload, confirm_chat_upload,
-  sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment,
+  sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_todolist, add_comment,
   # A project owner deletes someone else's comment (authors delete their own directly).
   delete_comment,
   # An invitation's sender or a project owner withdraws it (direct deletes are refused).

@@ -43,7 +43,7 @@ export const MyTasks = observer(function MyTasks() {
           {(
             [
               ["mine", "Assigned to me"],
-              ["assigned", "Stuff I've assigned"],
+              ["assigned", "Assigned by me"],
             ] as const
           ).map(([k, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)} className={cn("rounded px-3 py-1 text-sm", tab === k ? "bg-card font-medium shadow-xs" : "text-muted-foreground hover:text-foreground")}>

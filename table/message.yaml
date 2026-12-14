@@ -14,7 +14,7 @@ columns:
   author: { type: string, references: { table: person, kind: has_one, name: author } }
   author.name: { type: string, label: Author }
   created_at: { type: timestamp, time_precision: minutes, label: Posted }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   basecamp_id: { type: int, label: Basecamp id }
   comment_count: { type: int, label: Comments, rollup: { relation: comments, op: count } }
 references:

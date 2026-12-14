@@ -5,5 +5,10 @@ body:
     name: card_columns
     observe: card_column
     params:
-      columns: [name, project.name, kind, position, card_count]
+      columns:
+        name: {}
+        project.name: { label: Project }
+        kind: { labels: { triage: Triage, column: Column, not_now: Not now, done: Done }, color: { warning: [triage], muted: [not_now], success: [done] } }
+        position: {}
+        card_count: { label: Cards }
       default_sort: { column: position, direction: asc }

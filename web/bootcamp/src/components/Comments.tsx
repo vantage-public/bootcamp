@@ -179,7 +179,7 @@ function AddComment({ kind, item }: { kind: CommentKind; item: string }) {
           </>
         ) : (
           <button type="button" onClick={() => setOpen(true)} className="h-10 w-full rounded-md border bg-card px-3 text-left text-sm text-muted-foreground hover:border-ring/50">
-            Add a comment here…
+            Write a comment…
           </button>
         )}
       </div>
