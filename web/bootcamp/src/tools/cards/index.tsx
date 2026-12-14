@@ -1,11 +1,13 @@
-// Card Table: every route under /projects/:projectKey/cards/* (team only). Placeholder: chunk 04 owns this folder.
+// Card Table: every route under /projects/:projectKey/cards/* (team only).
 import { Route, Routes } from "react-router";
-import { ToolPlaceholder } from "@/components/ToolPlaceholder";
+import { CardTablePage } from "./CardTablePage";
+import { CardPage } from "./CardPage";
 
 export default function CardsTool() {
   return (
     <Routes>
-      <Route index element={<ToolPlaceholder title="Card Table" />} />
+      <Route index element={<CardTablePage />} />
+      <Route path=":cardKey" element={<CardPage />} />
     </Routes>
   );
 }

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Add a card at the bottom of a card-table column (not on hold), with assignees, and a line in
+# the project's activity. Team only: the card and card_column rules hide both from clients.
+kind: script
+label: Add a card
+params:
+  card_column: { type: string }
+  title: { type: string }
+  notes: { type: string, required: false }
+  due_on: { type: date, required: false }
+  assignees: { type: string, required: false }   # person ids, comma-separated
+returns:
+  card: { type: string }
+# atomic: the card, its assignee links and the activity line land together.
+atomic: true
+body: |
+  let title = args.title ?? "";
+  title.trim();
+  if title == "" { fail("Give the card a title"); }
+  let col = table("card_column").get(args.card_column);
+  if col == () { fail("That column doesn't exist"); }
+  let me = session.person;
+  let last = table("card").where("card_column", col.id).where("on_hold", false).sort("position", "desc").first();
+  let pos = if last == () { 1 } else { last.position + 1 };
+  let c = #{ card_column: col.id, project: col.project, title: title, position: pos, on_hold: false,
+    created_by: me, created_at: now() };
+  if args.notes != () && args.notes != "" { c.notes = args.notes; }
+  if args.due_on != () && args.due_on != "" { c.due_on = args.due_on; }
+  let id = table("card").insert(c);
+  if args.assignees != () && args.assignees != "" {
+    for p in args.assignees.split(",") {
+      let who = p;
+      who.trim();
+      if who != "" { table("card_assignee").insert(#{ card: id, project: col.project, person: who }); }
+    }
+  }
+  table("activity").insert(#{ project: col.project, actor: me, verb: "created", subject_kind: "card", card: id,
+    summary: title, at: now(), client_visible: false });
+  let cid = `${id}`;
+  if !cid.contains(":") { cid = `card:${cid}`; }
+  #{ card: cid }

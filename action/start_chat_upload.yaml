@@ -13,6 +13,7 @@ params:
 returns:
   line: { type: string }
   put_url: { type: string }
+  headers: { type: json }   # the PUT's headers (Content-Type) from presign_put
 body: |
   let name = args.filename ?? "";
   name.trim();

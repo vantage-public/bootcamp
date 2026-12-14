@@ -140,10 +140,14 @@ export const ChatLineRow = observer(function ChatLineRow({ line, boosts, showHea
 
 function ChatFile({ line }: { line: ChatLines }) {
   const url = chatFileUrl(line.id);
+  // The line arrives (live) before its bytes are PUT: retry the image a few times, with a new
+  // query so the browser doesn't reuse the failed answer.
+  const [attempt, setAttempt] = useState(0);
   if (isImage(line.content_type)) {
+    const src = url + (attempt ? `?try=${attempt}` : "");
     return (
       <a href={url} target="_blank" rel="noopener noreferrer" className="mt-1 block w-fit">
-        <img src={url} alt={line.filename ?? "Image"} loading="lazy" className="max-h-64 max-w-full rounded-md border object-contain" />
+        <img key={src} src={src} alt={line.filename ?? "Image"} loading="lazy" onError={() => attempt < 4 && setTimeout(() => setAttempt(attempt + 1), 2000 * 2 ** attempt)} className="max-h-64 max-w-full rounded-md border object-contain" />
       </a>
     );
   }
