@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // The About splash: once per browser session, over the sign-in page, out of the way with Enter,
 // "Open Bootcamp" or Esc, back from "About Bootcamp" under the sign-in form and in the avatar
 // menu. Its only write is the demo sign-in's session, which the sign-out at the end ends.
-const splashOf = (page: Page) => page.getByRole("dialog", { name: "Projects, moved in." });
+const splashOf = (page: Page) => page.getByRole("dialog", { name: "Camping should be free." });
 
 test("a new session opens on the splash, once, and the About links open it again", async ({ page }) => {
   await page.goto("/");

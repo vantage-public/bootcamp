@@ -4,7 +4,17 @@ import { useSession } from "@/lib/session";
 import { paths } from "@/lib/paths";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { Avatar } from "@/components/Avatar";
 import { AuthFrame } from "./AuthFrame";
+
+/** The demo's sample people (tests/seed.surql); clicking one fills the form. */
+const DEMO_PASSWORD = "bootcamp123";
+const DEMO_PEOPLE = [
+  { id: "person:ada", kind: "member" as const, name: "Ada Moreno", email: "ada@bootcamp.test", avatar_color: "#c0504d", role: "Owner of both projects" },
+  { id: "person:ben", kind: "member" as const, name: "Ben Okafor", email: "ben@bootcamp.test", avatar_color: "#4f81bd", role: "Team member" },
+  { id: "person:clara", kind: "client" as const, name: "Clara Lind", email: "clara@client.test", avatar_color: "#9bbb59", role: "Client: sees only what's shared" },
+  { id: "person:dan", kind: "member" as const, name: "Dan Price", email: "dan@bootcamp.test", avatar_color: "#8064a2", role: "Team in one project, client in another" },
+];
 
 /** Email and password sign-in (the `sign_in` action). `?next=` returns to where you were. */
 export function SignIn() {
@@ -32,6 +42,38 @@ export function SignIn() {
         </>
       }
     >
+      <section aria-labelledby="demo-people" className="mb-5 rounded-lg border bg-muted/40 p-3">
+        <h2 id="demo-people" className="text-sm font-semibold">
+          Try it as one of the demo people
+        </h2>
+        <p className="mb-2 text-xs text-muted-foreground">
+          Pick one to fill in the form, then sign in. Every password is <code>{DEMO_PASSWORD}</code>.
+        </p>
+        <ul className="grid gap-1.5">
+          {DEMO_PEOPLE.map((p) => (
+            <li key={p.email}>
+              <button
+                type="button"
+                aria-pressed={email === p.email}
+                onClick={() => {
+                  setEmail(p.email);
+                  setPassword(DEMO_PASSWORD);
+                  setError(null);
+                }}
+                className={`flex w-full items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left transition-colors hover:border-primary/60 hover:bg-accent ${
+                  email === p.email ? "border-primary ring-1 ring-primary" : ""
+                }`}
+              >
+                <Avatar person={p} size="sm" tooltip={false} />
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{p.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{p.role}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
       <form
         className="flex flex-col gap-3"
         onSubmit={async (e) => {

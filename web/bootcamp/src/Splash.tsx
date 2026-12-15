@@ -89,7 +89,7 @@ export function Splash({ onClose }: { onClose: () => void }) {
 
           <div className="splash-hero">
             <div className="splash-intro">
-              <h1 id="splash-title">Projects, moved in.</h1>
+              <h1 id="splash-title">Camping should be free.</h1>
               <p className="splash-lead">
                 Project management for a team and its clients. Every project has to-do lists, a message board, a
                 calendar, a card table, docs and files, and a chat, and clients see only what the team shares with
