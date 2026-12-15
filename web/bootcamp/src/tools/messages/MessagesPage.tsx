@@ -77,7 +77,7 @@ export const MessagesPage = observer(function MessagesPage() {
           </Chip>
           {categories.items.map((c) => (
             <Chip key={c.id} on={category === c.id} onClick={() => setCategory(category === c.id ? null : c.id)}>
-              {c.emoji && <span aria-hidden>{c.emoji}</span>} {c.name}
+              {c.emoji && <span aria-hidden className="mr-1">{c.emoji}</span>} {c.name}
             </Chip>
           ))}
         </div>

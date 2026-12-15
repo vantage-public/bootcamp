@@ -37,6 +37,16 @@ invariants:
       # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
       - { type: action, name: sign_up }
       - { type: action, name: accept_invitation }
+  # Who made the card never changes: it decides whose notifications the card's lines feed
+  # (table/notification.yaml). Only the placeholder hand-over (lib/claim.rhai) moves it.
+  created_by:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.created_by}` != `${stored.created_by}` { throw "Who made a card can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {

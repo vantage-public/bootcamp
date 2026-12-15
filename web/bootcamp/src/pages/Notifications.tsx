@@ -18,18 +18,20 @@ import { activitySentence } from "@/components/ActivityFeed";
 import { itemPath, subjectOf } from "@/components/itemLink";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
-import { useNotificationsRead, useUnreadCount } from "@/shell/NotificationsButton";
+import { useNotificationsRead } from "@/shell/NotificationsButton";
 
 const PAGE = 50;
 
 export const Notifications = observer(function Notifications() {
   const db = useDb();
   const { seenAt, loaded, markAllRead } = useNotificationsRead();
-  const unread = useUnreadCount(seenAt, loaded);
   const [limit, setLimit] = useState(PAGE);
   const { items, loadState, error } = useCollection(db.notifications.sort("at", "desc").limit(limit));
   const [busy, setBusy] = useState(false);
   const seen = seenAt ? Date.parse(seenAt) : 0;
+  // Anything unread? The newest line is first, so no second count query (the top bar has one).
+  const newestAt = items[0]?.at;
+  const unread = loaded && !!newestAt && Date.parse(newestAt) > seen;
 
   return (
     <PageCard width="narrow">

@@ -143,6 +143,87 @@ cases:
     delete: true
     expect: allowed
 
+  # A client reads who takes part in a client-visible event but never changes it (the
+  # event_participant hooks, lib/team.rhai team_refusal).
+  - name: a client can't add someone to an event
+    as: client.clara
+    table: event_participant
+    insert: { project: "project:bakery", event: "event:launch", person: "person:clara" }
+    expect: refused
+
+  - name: a client can't remove someone from an event
+    as: client.clara
+    table: event_participant
+    record: { id: "event_participant:review_ada" }
+    delete: true
+    expect: refused
+
+  - name: a client can't take themselves off an event either
+    as: client.clara
+    table: event_participant
+    record: { id: "event_participant:review_clara" }
+    delete: true
+    expect: refused
+
+  # The hand-over's own changes (drop a placeholder's duplicate row, point it at the acceptor) are
+  # allowed only inside accept_invitation / sign_up, never as a client's direct write.
+  - name: a client can't remove a placeholder from an event she's on
+    as: client.clara
+    table: event_participant
+    record: { id: "event_participant:review_pip" }
+    delete: true
+    expect: refused
+
+  - name: a client can't take a placeholder's place on an event
+    as: client.clara
+    table: event_participant
+    record: { id: "event_participant:review_pip" }
+    patch: { person: "person:clara" }
+    expect: refused
+
+  - name: a team member of another project, client here, can't add to its event
+    as: mixed.dan
+    table: event_participant
+    insert: { project: "project:bakery", event: "event:launch", person: "person:dan" }
+    expect: refused
+
+  # Who made a to-do list or a card feeds notifications (table/notification.yaml): it never
+  # changes, owners included, except through the placeholder hand-over.
+  - name: a member can't take over someone else's to-do list
+    as: member.ben
+    table: todolist
+    record: { name: Launch checklist }
+    patch: { created_by: "person:ben" }
+    expect: refused
+
+  - name: an owner can't change who made a to-do list either
+    as: member.ada
+    table: todolist
+    record: { name: Behind the scenes }
+    patch: { created_by: "person:ada" }
+    expect: refused
+
+  - name: a member still renames someone else's to-do list
+    as: member.ben
+    table: todolist
+    record: { name: Launch checklist }
+    patch: { name: Launch checklist (v2) }
+    expect: allowed
+
+  - name: a member can't take over someone else's card
+    as: member.ben
+    table: card
+    record: { title: Opening hours block }
+    patch: { created_by: "person:ben" }
+    expect: refused
+
+  - name: an owner can't change who made a card either
+    as: member.ada
+    table: card
+    record: { title: Add a photo gallery }
+    patch: { created_by: "person:ada" }
+    expect: refused
+
   - name: any team member edits a to-do (as in Basecamp)
     as: member.ben
     table: todo

@@ -69,7 +69,7 @@ export function AddTodoForm({ projectId, todolistId }: { projectId: string; todo
           </div>
           <span className="self-start pt-1.5 text-muted-foreground">Notes</span>
           {showNotes ? (
-            <RichTextEditor value={notes} onChange={setNotes} placeholder="Add extra details…" />
+            <RichTextEditor value={notes} onChange={setNotes} placeholder="Notes (optional)…" />
           ) : (
             <button type="button" onClick={() => setShowNotes(true)} className="justify-self-start text-sm text-primary hover:underline">
               Add notes

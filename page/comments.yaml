@@ -5,5 +5,10 @@ body:
     name: comments
     observe: comment
     params:
-      columns: [body, author.name, project.name, client_visible, created_at]
+      columns:
+        body: { label: Comment }
+        author.name: { label: By }
+        project.name: { label: Project }
+        client_visible: {}
+        created_at: { label: Posted, render: relative }
       default_sort: { column: created_at, direction: desc }

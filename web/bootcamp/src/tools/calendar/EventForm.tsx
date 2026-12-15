@@ -112,7 +112,7 @@ const EventForm = observer(function EventForm({ event, participants }: { event?:
     const html = isBlankHtml(notes) ? "" : notes;
     const visible = isClient ? true : clientVisible;
     if (!event) {
-      const r = await runAction("add_event", { project: projectId, title: t, starts_at: when.starts_at, ...(when.ends_at ? { ends_at: when.ends_at } : {}), all_day: allDay, notes: html, participants: people.join(","), client_visible: visible });
+      const r = await runAction("add_event", { project: projectId, title: t, starts_at: when.starts_at, ...(when.ends_at ? { ends_at: when.ends_at } : {}), all_day: allDay, notes: html, participants: isClient ? "" : people.join(","), client_visible: visible });
       setBusy(false);
       if (!r.ok) return setError(r.error);
       navigate(paths.event(projectId, (r.value as { event: string }).event));
@@ -192,10 +192,13 @@ const EventForm = observer(function EventForm({ event, participants }: { event?:
           {!allDay && <span className="text-xs text-muted-foreground">Your time zone ({zoneName()})</span>}
         </div>
       </div>
-      <div className={field}>
-        <span className="text-sm font-medium text-muted-foreground">With</span>
-        <PersonPicker projectId={projectId} value={people} onChange={setPeople} membersOnly={!clientVisible && !isClient} placeholder="Who's taking part…" />
-      </div>
+      {/* Who takes part is the project's team's call (the event_participant hooks refuse a client). */}
+      {!isClient && (
+        <div className={field}>
+          <span className="text-sm font-medium text-muted-foreground">With</span>
+          <PersonPicker projectId={projectId} value={people} onChange={setPeople} membersOnly={!clientVisible} placeholder="Who's taking part…" />
+        </div>
+      )}
       <div className="grid grid-cols-[7.5rem_1fr] items-start gap-x-4">
         <span className="pt-2 text-sm font-medium text-muted-foreground">Notes</span>
         <RichTextEditor value={notes} onChange={setNotes} placeholder="Agenda, place, a link to the call…" />

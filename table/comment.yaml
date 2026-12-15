@@ -11,7 +11,7 @@ columns:
   author.name: { type: string, label: Author }
   body: { type: string, flags: [title, searchable] }
   created_at: { type: timestamp, time_precision: minutes, label: Posted }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   todo: { type: string, label: To-do, references: todo }
   todo.title: { type: string, label: To-do }
   message: { type: string, references: message }

@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# "Visible to clients" on a Docs & Files folder, doc or file. A folder passes the setting to
+# "Visible to clients" on a Docs & Files folder, doc or file, a message, an event or a to-do
+# list (its to-dos follow the list; their comments, boosts and activity lines are changed too). A folder passes the setting to
 # everything inside it; showing an item also shows the folders above it, so a client can open
 # its way to it. The comments, boosts and activity lines of each item changed follow its new
 # setting. Only the project's team may. An exception on the comment and boost rules (only their
@@ -7,14 +8,14 @@
 kind: script
 label: Visible to clients
 params:
-  kind: { type: string }   # folder | doc | upload | message | event
+  kind: { type: string }   # folder | doc | upload | message | event | todolist
   id: { type: string }
   visible: { type: bool }
 returns:
   changed: { type: int }
 body: |
   // message and event (message board, calendar) change like a doc: the item, its comments, boosts and activity.
-  if !["folder", "doc", "upload", "message", "event"].contains(args.kind) { fail("Only folders, docs, files, messages and events take this setting here"); }
+  if !["folder", "doc", "upload", "message", "event", "todolist"].contains(args.kind) { fail("Only folders, docs, files, messages, events and to-do lists take this setting here"); }
   let item = table(args.kind).get(args.id);
   if item == () { fail("That item doesn't exist"); }
   if !session.is_desktop() {
@@ -33,11 +34,19 @@ body: |
       for u in table("upload").where("folder", f).list() { items.push(["upload", u.id]); }
       for s in table("folder").where("parent", f).list() { queue.push(s.id); }
     }
+  } else if args.kind == "todolist" {
+    // The list's own row and lines; its to-dos have no setting of their own (they follow the
+    // list), but their comments, boosts and activity lines carry a copy.
+    items.push(["todolist", item.id]);
   } else {
     items.push([args.kind, item.id]);
   }
+  let todos = [];
+  if args.kind == "todolist" {
+    for t in table("todo").where("todolist", item.id).list() { todos.push(t.id); }
+  }
   // Showing something shows the folders above it.
-  if v {
+  if v && args.kind != "todolist" && args.kind != "message" && args.kind != "event" {
     let up = if args.kind == "folder" { item.parent } else { item.folder };
     let guard = 0;
     while up != () && guard < 50 {
@@ -59,14 +68,25 @@ body: |
       let k = pair[0];
       let id = pair[1];
       table(k).patch(id, #{ client_visible: v });
+      for a in table("activity").where(k, id).list() { table("activity").patch(a.id, #{ client_visible: v }); }
+      n += 1;
+      // Comments and boosts hang on items, not on a to-do list (its to-dos are below).
+      if k == "todolist" { continue; }
       for c in table("comment").where(k, id).list() {
         table("comment").patch(c.id, #{ client_visible: v });
         for b in table("boost").where("comment", c.id).list() { table("boost").patch(b.id, #{ client_visible: v }); }
         for a in table("activity").where("comment", c.id).list() { table("activity").patch(a.id, #{ client_visible: v }); }
       }
       for b in table("boost").where(k, id).list() { table("boost").patch(b.id, #{ client_visible: v }); }
-      for a in table("activity").where(k, id).list() { table("activity").patch(a.id, #{ client_visible: v }); }
-      n += 1;
+    }
+    for t in todos {
+      for c in table("comment").where("todo", t).list() {
+        table("comment").patch(c.id, #{ client_visible: v });
+        for b in table("boost").where("comment", c.id).list() { table("boost").patch(b.id, #{ client_visible: v }); }
+        for a in table("activity").where("comment", c.id).list() { table("activity").patch(a.id, #{ client_visible: v }); }
+      }
+      for b in table("boost").where("todo", t).list() { table("boost").patch(b.id, #{ client_visible: v }); }
+      for a in table("activity").where("todo", t).list() { table("activity").patch(a.id, #{ client_visible: v }); }
     }
   };
   #{ changed: n }

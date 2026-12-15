@@ -5,5 +5,11 @@ body:
     name: activity
     observe: activity
     params:
-      columns: [summary, verb, subject_kind, actor.name, project.name, at]
+      columns:
+        summary: { label: What }
+        verb: { label: Did, labels: { created: Created, completed: Completed, reopened: Reopened, commented: Commented, moved: Moved, updated: Updated, archived: Archived, invited: Invited, joined: Joined, uploaded: Uploaded, boosted: Boosted }, color: { success: [completed], warning: [reopened], muted: [archived], blue: [moved, uploaded], cyan: [commented, boosted], magenta: [invited, joined] } }
+        subject_kind: { label: Item, labels: { project: Project, todolist: To-do list, todo: To-do, message: Message, event: Event, card: Card, doc: Doc, upload: File, folder: Folder, comment: Comment, chat_line: Chat line } }
+        actor.name: { label: By }
+        project.name: { label: Project }
+        at: { label: When, render: relative }
       default_sort: { column: at, direction: desc }

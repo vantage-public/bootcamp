@@ -166,3 +166,39 @@ fresh browser context).
   run: each open session multiplies the cost of every write.
 - Invite dialog's "Pending invitations": one `invitations` window (by project) while the dialog
   is open, closed with it; "Link" is one invite_person run.
+
+### Final QA pass (2026-12-14, 11:20-11:40)
+
+Every web screen opened fresh in its own tab as Ada (bakery), counting the WebSocket frames it
+sends in 4 s (hello left out), and every desktop page in the menu opened with `ui_navigate`
+while `query_log` ran. The server was quiet apart from this pass (Ada's browser session and,
+briefly, Ben's for the sign-in timing). "Shell" is the 4 the shell opens on every screen
+(categories, notification read, unread count, people).
+
+| screen | queries on open (shell + screen) | repeats | last frame after navigation | slowest query (server) | changed |
+|---|---|---|---|---|---|
+| Home | 4 + 4 | none | 58 ms | project window 17 ms (rule subqueries) | - |
+| Project page | 4 + 13 | none | 127 ms | activity window 22 ms | - |
+| To-dos | 4 + 5 | none | 137 ms | < 5 ms | - |
+| To-do list | 4 + 6 | none | 154 ms | < 5 ms | - |
+| To-do | 4 + 8 | none | 158 ms | < 5 ms | - |
+| Message Board / Message | 4 + 4 / 4 + 6 | none | 152 / 150 ms | < 5 ms | - |
+| Calendar / Event | 4 + 6 / 4 + 7 | none | 148 / 159 ms | < 5 ms | - |
+| Card table / Card | 4 + 5 / 4 + 9 | none | 138 / 148 ms | < 5 ms | - |
+| Docs & Files / Folder | 4 + 6 | none | 215 / 141 ms | folder window 6 ms | - |
+| Doc / File | 4 + 8 / 4 + 7 | none | 211 / 157 ms | < 5 ms | - |
+| Chat | 4 + 4 | none | 191 ms | < 5 ms | - |
+| My Tasks, My Bookmarks, My Activity | 4 + 1 | none | 61-67 ms | < 3 ms | - |
+| My Events | 4 + 3 | none | 67 ms | < 3 ms | - |
+| Notifications | 4 + 1 | none (was: the unread count twice) | 62 ms | count 2.7 ms | the page reads "anything unread?" from its newest line instead of a second count query |
+| Search | 4 + 1 `search_items` run | none | 80 ms | | - |
+| 26 desktop admin pages | one window each (binder, 100 rows) | none | | todo_assignee window 4.1 ms | labels, colours and relative dates (quality pass) |
+
+- Sign-in through the web page (Ben): 131 ms to Home.
+- Idle (Ada on the project page, the desktop on Projects): only the session and account gets of
+  Vantage's own session check, about one each per connection every 15 s; no app queries.
+- API feed: "background queries" warnings appear only in the minutes with bulk writes (this pass
+  moved 52 Basecamp items in and deleted them again): the per-write re-read already in
+  FEEDBACK.md, not chased. The unread count is asked again after every activity change per open
+  tab (549 counts while 52 moves landed); not idle traffic.
+- `stalls.max_ms` 587 and 489, both from over three hours before this pass; none since.

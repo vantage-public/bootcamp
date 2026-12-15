@@ -123,6 +123,25 @@
   "Test probe: photo shoot", "Edit probe" (with Clara's comment): all deleted through the delete
   actions, with their participants and activity lines. Messages and events are back to the 4 + 4
   seed rows.
+- Screenshot run (final QA implementer, 2026-12-14 11:27-11:36, chunk 13). "Making a Podcast"
+  49893941 was captured in Basecamp first (project, to-dos, list "Two-Person Teams", to-do "Edit",
+  message board, message "Meatier Podcast Excerpts", calendar, card table, docs & files, chat).
+  Then moved into Bootcamp's linked "Making a Podcast" with move_from_basecamp (from the
+  desktop): both to-do lists 10603036209 and 10603036256 (with their 10 to-dos), messages
+  10603036107, 10603036119, 10603036129, 10603036139, 10603036142, events 10603036265,
+  10603036269, 10603036270, 10603036272, 10603036273, 10603036274, 10603036285, 10603036289,
+  all 13 cards (10603035993 to 10603036100), doc 10603036297, uploads 10603036292, 10603036295,
+  10603036300, 10603036302, 10603036304, 10603036310 (bytes stored), and all 17 chat lines
+  (copied only). Every trashed item was restored with `status/active.json` (35 calls, all OK);
+  basecamp_items then listed 2 lists, 10 to-dos, 5 messages, 8 events, 13 cards, 1 doc and 6
+  uploads as active. Deleted in Bootcamp: every copied row of the project (lists, to-dos, steps,
+  assignees, messages, events, participants, cards and their steps and assignees, the doc, the
+  uploads, the chat lines, 30 comments, 27 boosts, 52 activity lines), the Scheduled, Editing and
+  Approved columns and the Heartbeat, FYI and Pitch categories the move made, the Basecamp ids it
+  wrote on Triage, Not now and Done, and the 8 placeholder people (Annie, Cheryl, Jared,
+  Jennifer, Nicole, Josh, Victor, Steve). The project is back to its starting columns, root
+  folder and "created" line. A probe list "QA probe list" in the bakery (with its activity line)
+  was made and deleted.
 
 ## Decisions
 - 2026-12-14: no second Basecamp user for now (invite limit); test authors and assignees

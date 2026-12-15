@@ -5,5 +5,10 @@ body:
     name: memberships
     observe: membership
     params:
-      columns: [project.name, person.name, person.email, role, created_at]
+      columns:
+        project.name: { label: Project }
+        person.name: { label: Person }
+        person.email: { label: Email }
+        role: { labels: { owner: Owner, member: Member, client: Client }, color: { magenta: [owner], blue: [member], cyan: [client] } }
+        created_at: { label: Joined }
       default_sort: { column: created_at, direction: desc }

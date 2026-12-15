@@ -35,4 +35,43 @@ hook:
       let p = table("event").get(record.event);
       if p != () { record.project = p.project; }
     }
+    // Who takes part is changed by the project's team only, never by a client (lib/team.rhai).
+    import "team" as team;
+    let why = team::team_refusal(table("membership"), session, record.project, "Changes to who takes part in an event");
+    if why != () { throw why; }
     record
+  validate: |
+    if op != "insert" && session != () && session.person != () {
+      // The placeholder hand-over (lib/claim.rhai, inside accept_invitation, which a client may
+      // run) points a placeholder's row at the accepting person; nothing else may change.
+      // Only inside the hand-over: an invitation of this project naming the placeholder is
+      // readable there (the invitation rule's exceptions accept_invitation and sign_up); a
+      // client's direct write sees no invitation of the project at all, so it is refused.
+      let handover = false;
+      if `${record.person}` == `${session.person}` && `${stored.person}` != `${session.person}`
+        && `${record.event}` == `${stored.event}` {
+        let ph = table("person").get(stored.person);
+        handover = ph != () && ph.placeholder == true
+          && table("invitation").where("project", stored.project).where("person", stored.person).count() > 0;
+      }
+      if !handover {
+        import "team" as team;
+        let why = team::team_refusal(table("membership"), session, stored.project, "Changes to who takes part in an event");
+        if why != () { throw why; }
+      }
+    }
+  before_delete: |
+    if session != () && session.person != () {
+      // The hand-over drops a placeholder's row when the accepting person already takes part.
+      // Only inside the hand-over: the invitation naming the placeholder is readable there
+      // (invitation rule exceptions accept_invitation, sign_up), never in a client's direct delete.
+      let ph = table("person").get(row.person);
+      let dup = ph != () && ph.placeholder == true
+        && table("event_participant").where("event", row.event).where("person", session.person).count() > 0
+        && table("invitation").where("project", row.project).where("person", row.person).count() > 0;
+      if !dup {
+        import "team" as team;
+        let why = team::team_refusal(table("membership"), session, row.project, "Changes to who takes part in an event");
+        if why != () { throw why; }
+      }
+    }

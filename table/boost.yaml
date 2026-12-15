@@ -9,7 +9,7 @@ columns:
   author.name: { type: string, label: Author }
   content: { type: string, flags: [mandatory, title] }
   created_at: { type: timestamp, time_precision: minutes, label: Boosted }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   todo: { type: string, label: To-do, references: todo }
   message: { type: string, references: message }
   event: { type: string, references: event }

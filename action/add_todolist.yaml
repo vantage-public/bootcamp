@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Start a to-do list in a project, with a line in the project's activity. The `todolists` entity
+# takes no project, maker or "Visible to clients" from a client, so a new list comes through
+# here. The todolist hooks stamp who made it, refuse a non-member, and refuse a client's
+# team-only list; a client's list is always visible to clients.
+kind: script
+label: Add a to-do list
+params:
+  project: { type: string }
+  name: { type: string }
+  description: { type: string, required: false }
+  position: { type: int, required: false }
+  client_visible: { type: bool, required: false }
+returns:
+  todolist: { type: string }
+# atomic: the list and its activity line land together.
+atomic: true
+body: |
+  let name = args.name ?? "";
+  name.trim();
+  if name == "" { fail("Give the list a name"); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  let me = session.person;
+  let visible = args.client_visible == true;
+  if !session.is_desktop() {
+    let mine = table("membership").where("project", args.project).where("person", me).first();
+    if mine == () { fail("You are not in this project"); }
+    if mine.role == "client" { visible = true; }
+  }
+  let l = #{ project: args.project, name: name, position: args.position ?? 1, client_visible: visible,
+    created_by: me, created_at: now() };
+  if args.description != () && args.description != "" { l.description = args.description; }
+  let id = table("todolist").insert(l);
+  table("activity").insert(#{ project: args.project, actor: me, verb: "created", subject_kind: "todolist", todolist: id,
+    summary: name, at: now(), client_visible: visible });
+  let lid = `${id}`;
+  if !lid.contains(":") { lid = `todolist:${lid}`; }
+  #{ todolist: lid }

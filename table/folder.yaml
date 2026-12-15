@@ -10,7 +10,7 @@ columns:
   parent.title: { type: string, label: Inside }
   title: { type: string, flags: [mandatory, title, searchable] }
   position: { type: int }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   created_by: { type: string, label: Created by, references: { table: person, kind: has_one, name: created_by } }
   created_by.name: { type: string, label: Created by }
   created_at: { type: timestamp, time_precision: minutes, label: Created }

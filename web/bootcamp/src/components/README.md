@@ -54,7 +54,7 @@ uses. Tool code lives in its own folder and imports from here.
 | `ToolPlaceholder` | ToolPlaceholder.tsx | "Coming soon" page for a tool not built yet. |
 | `EmptyState`, `Loading`, `ErrorNote` | EmptyState.tsx | Nothing-here block with an action; "Loading…"; a refusal shown in place. |
 | `Avatar`, `AvatarStack`, `PersonChip`, `initials` | Avatar.tsx | A person's initials circle (tooltip with name), a row of them, a name chip. Takes a `PersonLite`. |
-| `PersonPicker` | PersonPicker.tsx | Type-ahead to pick project members (assignees, participants); `single`, `membersOnly`. |
+| `PersonPicker` | PersonPicker.tsx | Type-ahead to pick project members (assignees, participants); `single`, `membersOnly`; `known` (people already picked, shown even when they aren't members, e.g. Basecamp placeholders). |
 | `DatePicker` | DatePicker.tsx | A calendar popover returning `YYYY-MM-DD`. |
 | `RichTextEditor`, `RichTextView` | RichTextEditor.tsx, RichTextView.tsx | The HTML editor for notes, messages, docs, comments; the sanitised read-only view. |
 | `Comments` | Comments.tsx | The comment thread under an item: `<Comments kind="todo" item={id} />` (add, edit own, delete own; owners delete any through `delete_comment`). |
