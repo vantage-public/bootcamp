@@ -31,6 +31,16 @@ invariants:
       });
     exceptions:
       - { type: action, name: set_client_visible }
+  # The creator never changes (it decides who may change and delete it), except through the
+  # placeholder hand-over (lib/claim.rhai) run by accept_invitation and sign_up.
+  created_by:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.created_by}` != `${stored.created_by}` { throw "The creator of a folder can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {
@@ -39,6 +49,12 @@ hook:
     }
     record
   before_insert: |
+    // A sub-folder belongs to its parent's project (the web app sends no project: the API's
+    // `folders` entity doesn't let a client write it).
+    if record.project == () && record.parent != () {
+      let p = table("folder").get(record.parent);
+      if p != () { record.project = p.project; }
+    }
     // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
     if record.client_visible != true {
       import "team" as team;

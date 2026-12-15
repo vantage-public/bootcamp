@@ -25,6 +25,7 @@ export interface ActionResults {
     invitation?: string;
     token?: string;
   };
+  revoke_invitation: { deleted: boolean };
   create_project: { project: string };
   add_todo: { todo: string };
   add_comment: { comment: string };

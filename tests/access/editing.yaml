@@ -106,6 +106,43 @@ cases:
     patch: { title: Changed by Dan }
     expect: refused
 
+  # A placeholder's items (moved from Basecamp) change hands only through the invitation that
+  # names the placeholder (accept_invitation / sign_up, lib/claim.rhai): the author / creator
+  # column's table rule refuses everyone else, owners included.
+  - name: a member can't take over a placeholder's message
+    as: member.ben
+    record: { subject: Notes from the old board }
+    patch: { author: "person:ben" }
+    expect: refused
+
+  - name: an owner can't take over a placeholder's message either
+    as: member.ada
+    record: { subject: Notes from the old board }
+    patch: { author: "person:ada" }
+    expect: refused
+
+  - name: a member can't take over a placeholder's event
+    as: member.ben
+    table: event
+    record: { title: Supplier call (moved) }
+    patch: { created_by: "person:ben" }
+    expect: refused
+
+  # Who takes part in an event: any team member of the project changes it (as in Basecamp,
+  # where anyone on the team edits who's involved), not only its creator or an owner.
+  - name: any team member adds someone to an event they didn't create
+    as: member.ben
+    table: event_participant
+    insert: { project: "project:bakery", event: "event:review", person: "person:ben" }
+    expect: allowed
+
+  - name: any team member removes someone from an event they didn't create
+    as: member.ben
+    table: event_participant
+    record: { id: "event_participant:review_ada" }
+    delete: true
+    expect: allowed
+
   - name: any team member edits a to-do (as in Basecamp)
     as: member.ben
     table: todo

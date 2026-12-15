@@ -47,7 +47,22 @@ cases:
     patch: { client_visible: true }
     expect: refused
 
-  # Files (upload) follow the same hook. Their patch cases are left out: the run's revert check
+  # A placeholder's doc and folder (moved from Basecamp) change hands only through the
+  # invitation that names the placeholder (the author / creator column's table rule).
+  - name: a member can't take over a placeholder's doc
+    as: member.ben
+    record: { title: Old supplier list }
+    patch: { author: "person:ben" }
+    expect: refused
+
+  - name: a member can't take over a placeholder's folder
+    as: member.ben
+    table: folder
+    record: { title: From Basecamp }
+    patch: { created_by: "person:ben" }
+    expect: refused
+
+  # Files (upload) follow the same rule. Their patch cases are left out: the run's revert check
   # reports `upload` rows (a table with a binary column) "isn't as it was after the revert" though
   # the refused patch changed nothing, as for chat lines (FEEDBACK.md). Both cases (Clara and Ben
   # making Ada's palette.txt theirs) came back `refused` on 2026-12-14 before the revert check.

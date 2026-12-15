@@ -32,3 +32,24 @@ cases:
   - name: a non-member doesn't see the project's invitations
     as: client.clara
     list: { count: 0 }
+
+  # Who is invited (emails, roles) is for the project's team only (invitation's `email` rule):
+  # the bakery's clients don't see the bakery's open invitation, its owners and members do.
+  - name: a client doesn't see their project's invitation
+    as: client.clara
+    record: { email: erin@bootcamp.test }
+    read: { visible: false }
+
+  - name: a client of one project and member of another sees only the other's invitations
+    as: mixed.dan
+    list: { count: 1 }
+
+  - name: a member sees the project's invitation
+    as: member.ben
+    record: { email: erin@bootcamp.test }
+    read: { visible: true }
+
+  - name: an owner sees the project's invitation
+    as: member.ada
+    record: { email: erin@bootcamp.test }
+    read: { visible: true }

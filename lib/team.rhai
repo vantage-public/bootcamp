@@ -15,23 +15,18 @@ fn team_refusal(memberships, session, project, what) {
   ()
 }
 
-// What never changes after an item is made: its project and the person in its `col` column
-// (author, created_by, uploaded_by), which decide who may edit or delete it. Called from the
-// item's `validate` hook on updates and patches, with `stored` the row before and `record` the
-// row after. Returns the refusal text, or () when nothing fixed changed.
-// One exception: the hand-over of a placeholder (lib/claim.rhai, run by accept_invitation) moves
-// `col` from a placeholder to the caller.
+// What never changes after an item is made: its project. Called from the item's `validate` hook
+// on updates and patches, with `stored` the row before and `record` the row after. Returns the
+// refusal text, or () when nothing fixed changed.
+// The person in its `col` column (author, created_by, uploaded_by), which decides who may edit
+// or delete it, is guarded by a table rule on that column instead (table/<item>.yaml
+// `invariants.<col>`): a hook can't tell which action is running, and the only path allowed to
+// move it is the placeholder hand-over (lib/claim.rhai), which runs inside accept_invitation and
+// sign_up, the rule's exceptions. (This used to let anyone take over a placeholder's items.)
 // No session (the desktop, a signed-out sign_up): nothing to check.
 fn fixed_refusal(people, session, stored, record, col, noun) {
   if session == () || session.person == () || stored == () { return (); }
   if `${record.project}` != `${stored.project}` { return `An item can't move to another project`; }
-  if `${record[col]}` != `${stored[col]}` {
-    if `${record[col]}` == `${session.person}` && stored[col] != () {
-      let ph = people.get(stored[col]);
-      if ph != () && ph.placeholder == true { return (); }
-    }
-    return `The ${col_label(col)} of ${noun} can't be changed`;
-  }
   ()
 }
 
@@ -42,7 +37,9 @@ fn editor_refusal(memberships, people, session, stored, record, col, noun) {
   let why = fixed_refusal(people, session, stored, record, col, noun);
   if why != () { return why; }
   let me = `${session.person}`;
-  if `${record[col]}` != `${stored[col]}` { return (); }   // the placeholder hand-over
+  // `col` changed: only the placeholder hand-over gets here (the column's table rule refuses
+  // every other change), and the acceptor isn't necessarily the author or an owner.
+  if `${record[col]}` != `${stored[col]}` { return (); }
   if `${stored[col]}` == me { return (); }
   let m = memberships.where("project", stored.project).where("person", session.person).first();
   if m != () && m.role == "owner" { return (); }

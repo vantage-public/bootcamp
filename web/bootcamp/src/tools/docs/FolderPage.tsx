@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ChevronDown, FileText, FolderPlus, LayoutGrid, List, Plus, Search, Upload as UploadIcon, X } from "lucide-react";
 import { useDb } from "@/lib/db";
 import { useProject } from "@/lib/project";
-import { errorText } from "@/lib/actions";
+import { errorText, runAction } from "@/lib/actions";
 import { paths } from "@/lib/paths";
 import { cn, fullId } from "@/lib/utils";
 import { PageCard, PageTitle } from "@/components/PageCard";
@@ -101,10 +101,18 @@ const FolderView = observer(function FolderView({ folderId, folderKey, tree }: {
 
   async function addFolder(title: string, clientVisible: boolean) {
     const last = subs.items[subs.items.length - 1];
-    const r = await db.folders.create({ project: projectId, parent: folderId, title, client_visible: clientVisible, position: (last?.position ?? 0) + 1 });
+    // The server stamps the project from the parent; "Visible to clients" goes through
+    // set_client_visible (the folders entity doesn't take either column from a client).
+    const r = await db.folders.create({ parent: folderId, title, position: (last?.position ?? 0) + 1 });
     if (!r.ok) {
       toast.error(errorText(r.error));
       return false;
+    }
+    if (clientVisible) {
+      const id = (r.value as { id?: string } | undefined)?.id;
+      const v = id ? await runAction("set_client_visible", { kind: "folder", id, visible: true }) : null;
+      if (!v) toast.error("The folder was made but is still hidden from clients");
+      else if (!v.ok) toast.error(v.error);
     }
     return true;
   }
