@@ -1,11 +1,10 @@
 # yaml-language-server: $schema=./page-schema-1.json
 # The "?" of every admin page opens this page in a sheet with `topic` = that page's key. The
 # texts live in docs/admin-help/<topic>.md (one file per page, our own words); add a block here
-# for a new page. Never open it without a topic.
+# for a new page. Never open it without a topic. How the desktop and the rules fit together
+# is on the "How this admin works" page (docs/admin-help/overview.md).
 title: Help
 body:
-  - kind: markdown
-    text: !include ../docs/admin-help/_rules.md
   - { kind: markdown, when: 'args.topic == "people"', text: !include ../docs/admin-help/people.md }
   - { kind: markdown, when: 'args.topic == "memberships"', text: !include ../docs/admin-help/memberships.md }
   - { kind: markdown, when: 'args.topic == "invitations"', text: !include ../docs/admin-help/invitations.md }
