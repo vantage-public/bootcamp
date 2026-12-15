@@ -27,10 +27,42 @@ invariants:
       # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
       - { type: action, name: sign_up }
       - { type: action, name: accept_invitation }
+      # complete_todo and reopen_todo stand in for this rule first (lib/team.rhai tick_refusal).
+      - { type: action, name: complete_todo }
+      - { type: action, name: reopen_todo }
 hook:
   before_insert: |
     if record.project == () && record.todo != () {
       let p = table("todo").get(record.todo);
       if p != () { record.project = p.project; }
     }
+    // Who a to-do is assigned to is changed by the project's team only (lib/team.rhai).
+    import "team" as team;
+    let why = team::assign_refusal(table("membership"), session, record.project);
+    if why != () { throw why; }
     record
+  validate: |
+    if op != "insert" && session != () && session.person != () {
+      // The placeholder hand-over (lib/claim.rhai) points a placeholder's row at the accepting
+      // person; nothing else is a client's to change.
+      import "team" as team;
+      let handover = `${record.todo}` == `${stored.todo}`
+        && team::is_handover(table("person"), table("invitation"), session, stored.project, stored.person, record.person);
+      if !handover {
+        let why = team::assign_refusal(table("membership"), session, stored.project);
+        if why != () { throw why; }
+      }
+    }
+  before_delete: |
+    if session != () && session.person != () {
+      // The hand-over drops a placeholder's row when the accepting person is already assigned.
+      import "team" as team;
+      let ph = table("person").get(row.person);
+      let dup = ph != () && ph.placeholder == true
+        && table("todo_assignee").where("todo", row.todo).where("person", session.person).count() > 0
+        && table("invitation").where("project", row.project).where("person", row.person).count() > 0;
+      if !dup {
+        let why = team::assign_refusal(table("membership"), session, row.project);
+        if why != () { throw why; }
+      }
+    }

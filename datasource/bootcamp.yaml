@@ -33,6 +33,12 @@ invariants:
       # tests, which can't run this SurrealDB subquery, prove their owner/member/client checks.)
       - { type: action, name: invite_person }
       - { type: action, name: revoke_invitation }
+      # complete_todo and reopen_todo check the caller's membership role in the to-do's project
+      # first (lib/team.rhai tick_refusal: a client only in a client-visible list, on a to-do
+      # assigned to them) and touch only that to-do and its activity line. (Lifted so scenario
+      # tests, which can't run this SurrealDB subquery, prove the client check.)
+      - { type: action, name: complete_todo }
+      - { type: action, name: reopen_todo }
   # A row hidden from clients is seen (and written) only by the project's team: people whose
   # membership in the row's project is owner or member. Keyed on the membership role, not on
   # the person's kind, so one person can be on the team of one project and a client of another.
@@ -49,3 +55,9 @@ invariants:
       # accept_invitation (through lib/claim.rhai) re-points the rows of the invitation's
       # project that name its placeholder, hidden ones included.
       - { type: action, name: accept_invitation }
+      # complete_todo and reopen_todo check the caller's membership role in the to-do's project
+      # first (lib/team.rhai tick_refusal: a client only in a client-visible list, on a to-do
+      # assigned to them) and touch only that to-do and its activity line. (Lifted so scenario
+      # tests, which can't run this SurrealDB subquery, prove the client check.)
+      - { type: action, name: complete_todo }
+      - { type: action, name: reopen_todo }

@@ -1,4 +1,4 @@
-import { useState, type HTMLAttributes } from "react";
+import { useState, type HTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router";
 import { observer } from "@vantage-ui/client/react";
 import { toast } from "sonner";
@@ -9,7 +9,10 @@ import { errorText } from "@/lib/actions";
 import { dueState, formatDue } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { cn, isBlankHtml } from "@/lib/utils";
+import { useProject } from "@/lib/project";
+import { useSession } from "@/lib/session";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tooltip } from "@/components/ui/tooltip";
 import { PersonChip } from "@/components/Avatar";
 
 const DUE_CLASS = { overdue: "text-destructive bg-destructive/10", today: "text-amber-700 bg-amber-100", soon: "text-foreground/80 bg-secondary", later: "text-foreground/70 bg-secondary" } as const;
@@ -28,6 +31,29 @@ export function useTick(todo: Todos) {
     setTimeout(() => setPending(null), 1500);
   }
   return { checked: pending ?? !!todo.completed, tick };
+}
+
+/**
+ * May the signed-in person tick this to-do or step? The server's rule (lib/team.rhai
+ * tick_refusal): the project's team always; a client only what is assigned to them. Pass the
+ * person ids that make it theirs (a to-do's assignees; a step's assignee and its to-do's).
+ */
+export function useCanTick(ownerIds: readonly (string | null | undefined)[]): boolean {
+  const { isClient } = useProject();
+  const { me } = useSession();
+  return !isClient || (!!me && ownerIds.includes(me.id));
+}
+
+/** A tick box a client can't use: disabled, with the reason on hover (a span, since a disabled button gets no hover). */
+export function TickLock({ locked, what, children }: { locked: boolean; what: "to-dos" | "steps"; children: ReactNode }) {
+  if (!locked) return <>{children}</>;
+  return (
+    <Tooltip content={`You can only tick ${what} assigned to you`}>
+      <span tabIndex={0} className="inline-flex cursor-not-allowed">
+        {children}
+      </span>
+    </Tooltip>
+  );
 }
 
 export function DueBadge({ due, done }: { due: string | null | undefined; done?: boolean }) {
@@ -56,6 +82,7 @@ export const TodoRow = observer(function TodoRow({
   dragging?: boolean;
 }) {
   const { checked, tick } = useTick(todo);
+  const canTick = useCanTick(assignees.map((p) => p.id));
   const done = !!todo.completed;
   const steps = todo.step_count ?? 0;
   const comments = todo.comment_count ?? 0;
@@ -69,7 +96,9 @@ export const TodoRow = observer(function TodoRow({
       >
         <GripVertical className="size-4" />
       </button>
-      <Checkbox className="mt-[3px]" checked={checked} onCheckedChange={(v) => void tick(v === true)} aria-label={done ? "Mark incomplete" : "Mark complete"} />
+      <TickLock locked={!canTick} what="to-dos">
+        <Checkbox className="mt-[3px]" checked={checked} disabled={!canTick} onCheckedChange={(v) => void tick(v === true)} aria-label={done ? "Mark incomplete" : "Mark complete"} />
+      </TickLock>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 pl-1">
         <Link to={paths.todo(projectId, todo.id)} className={cn("text-[15px] leading-snug hover:underline", (done || checked) && "text-muted-foreground line-through decoration-muted-foreground/60")}>
           {todo.title}

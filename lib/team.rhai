@@ -76,6 +76,48 @@ fn parent_refusal(folders, stored, record) {
   ()
 }
 
+// Who may tick or untick a to-do or a to-do step (complete_todo, reopen_todo, the todo_step
+// validate hook). The project's owners and members: always. A client of the project: only what
+// is assigned to them, and only in a list visible to clients: a to-do they are an assignee of; a
+// step whose assignee they are, or any step of a to-do they are an assignee of (what you may
+// tick, you may finish piece by piece). Someone with no membership in the project: never.
+// `memberships` is table("membership"), `assignees` table("todo_assignee"); `step_assignee` is
+// the step's assignee as stored before the write, () for a to-do; `visible` is the list's
+// client_visible. complete_todo and reopen_todo are exceptions on the row rules (so scenario
+// tests can prove this), so this also stands in for them: membership, and a client's list.
+// No session (the desktop): nothing to check.
+fn tick_refusal(memberships, assignees, session, project, todo, step_assignee, is_step, visible) {
+  if session == () || session.person == () { return (); }
+  let noun = if is_step { "steps" } else { "to-dos" };
+  let m = memberships.where("project", project).where("person", session.person).first();
+  if m == () { return `Only the project's people can tick its ${noun}`; }
+  if m.role != "client" { return (); }
+  if visible != true { return `You can only tick ${noun} assigned to you`; }
+  if is_step && step_assignee != () && `${step_assignee}` == `${session.person}` { return (); }
+  if assignees.where("todo", todo).where("person", session.person).count() > 0 { return (); }
+  `You can only tick ${noun} assigned to you`
+}
+
+// Is this write the placeholder hand-over pointing a placeholder's row at the caller? Only inside
+// the hand-over (lib/claim.rhai, run by accept_invitation, which a client may run) is an
+// invitation of the project naming the placeholder readable (the invitation rule's exceptions
+// accept_invitation and sign_up); a client's direct write sees none, so it never passes.
+// `from` is the person stored before, `to` the one written. `people` is table("person"),
+// `invitations` table("invitation").
+fn is_handover(people, invitations, session, project, from, to) {
+  if session == () || session.person == () || from == () || to == () { return false; }
+  let me = `${session.person}`;
+  if `${to}` != me || `${from}` == me { return false; }
+  let ph = people.get(from);
+  ph != () && ph.placeholder == true && invitations.where("project", project).where("person", from).count() > 0
+}
+
+// Who a to-do or a step is assigned to is changed by the project's team only (owners, members),
+// never by a client: assignment decides what a client may tick (tick_refusal).
+fn assign_refusal(memberships, session, project) {
+  team_refusal(memberships, session, project, "Changes to who a to-do is assigned to")
+}
+
 fn col_label(col) {
   if col == "created_by" { "creator" } else if col == "uploaded_by" { "uploader" } else { col }
 }

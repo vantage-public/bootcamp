@@ -7,9 +7,12 @@ import { PersonPicker } from "@/components/PersonPicker";
 import { DatePicker } from "@/components/DatePicker";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { isBlankHtml } from "@/lib/utils";
+import { useProject } from "@/lib/project";
 
-/** "Add a to-do" under a list: title, assignees, due date, notes, through the add_todo action. */
+/** "Add a to-do" under a list: title, assignees, due date, notes, through the add_todo action.
+ * A client of the project assigns nobody (the server refuses it): no "Assigned to" row. */
 export function AddTodoForm({ projectId, todolistId }: { projectId: string; todolistId: string }) {
+  const { isTeam } = useProject();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [assignees, setAssignees] = useState<string[]>([]);
@@ -36,7 +39,7 @@ export function AddTodoForm({ projectId, todolistId }: { projectId: string; todo
     const r = await runAction("add_todo", {
       todolist: todolistId,
       title: title.trim(),
-      ...(assignees.length ? { assignees: assignees.join(",") } : {}),
+      ...(isTeam && assignees.length ? { assignees: assignees.join(",") } : {}),
       ...(due ? { due_on: due } : {}),
       ...(!isBlankHtml(notes) ? { notes } : {}),
     });
@@ -61,8 +64,12 @@ export function AddTodoForm({ projectId, todolistId }: { projectId: string; todo
       <div className="flex flex-1 flex-col gap-2 rounded-md border bg-muted/30 p-3">
         <Input ref={titleRef} autoFocus placeholder="Describe this to-do…" value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 text-[15px]" onKeyDown={(e) => e.key === "Escape" && setOpen(false)} />
         <div className="grid grid-cols-[6rem_1fr] items-center gap-x-2 gap-y-2 text-sm">
-          <span className="text-muted-foreground">Assigned to</span>
-          <PersonPicker projectId={projectId} value={assignees} onChange={setAssignees} />
+          {isTeam && (
+            <>
+              <span className="text-muted-foreground">Assigned to</span>
+              <PersonPicker projectId={projectId} value={assignees} onChange={setAssignees} />
+            </>
+          )}
           <span className="text-muted-foreground">Due on</span>
           <div>
             <DatePicker value={due} onChange={setDue} placeholder="No due date" />

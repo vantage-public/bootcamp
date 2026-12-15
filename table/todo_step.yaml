@@ -28,6 +28,9 @@ invariants:
       # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
       - { type: action, name: sign_up }
       - { type: action, name: accept_invitation }
+      # complete_todo and reopen_todo stand in for this rule first (lib/team.rhai tick_refusal).
+      - { type: action, name: complete_todo }
+      - { type: action, name: reopen_todo }
 hook:
   before_insert: |
     if record.project == () && record.todo != () {
@@ -35,3 +38,28 @@ hook:
       if p != () { record.project = p.project; }
     }
     record
+  validate: |
+    if session != () && session.person != () {
+      import "team" as team;
+      let todo = table("todo").get(record.todo);
+      let project = if record.project != () { record.project } else if todo != () { todo.project } else { () };
+      // Who a step is assigned to: the project's team only (lib/team.rhai assign_refusal), except
+      // the placeholder hand-over pointing a placeholder's step at the accepting person.
+      let before = if op == "insert" { () } else { stored.assignee };
+      if `${record.assignee}` != `${before}`
+        && !(op != "insert" && team::is_handover(table("person"), table("invitation"), session, stored.project, before, record.assignee)) {
+        let why = team::assign_refusal(table("membership"), session, project);
+        if why != () { throw why; }
+      }
+      // Ticking or unticking a step: a client only on a step assigned to them, or on any step of a
+      // to-do assigned to them; the team on any (lib/team.rhai tick_refusal). Judged on the step's
+      // assignee before the write.
+      let was = if op == "insert" { false } else { stored.done == true };
+      if (record.done == true) != was {
+        let assignee = if op == "insert" { record.assignee } else { stored.assignee };
+        let list = if todo != () { table("todolist").get(todo.todolist) } else { () };
+        let why = team::tick_refusal(table("membership"), table("todo_assignee"), session, project, record.todo,
+          assignee, true, list != () && list.client_visible);
+        if why != () { throw why; }
+      }
+    }

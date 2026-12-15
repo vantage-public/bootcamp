@@ -1,10 +1,12 @@
 // The steps of a to-do or a card: tick, rename, assign one person, due date, delete; add at the
 // end. One query per item (its steps, by position).
 //
-//   <Steps parent={{ kind: "todo", id: todo.id }} projectId={projectId} />
+//   <Steps parent={{ kind: "todo", id: todo.id }} projectId={projectId} parentAssignees={ids} />
 //   <Steps parent={{ kind: "card", id: card.id }} projectId={projectId} membersOnly />
 //
-// `membersOnly` limits the assignee picker to the team (cards are team-only).
+// `membersOnly` limits the assignee picker to the team (cards are team-only). `parentAssignees`
+// (the to-do's assignees) also make its steps a client's to tick (lib/team.rhai tick_refusal).
+// A client of the project assigns nobody (lib/team.rhai assign_refusal): no assignee pickers.
 import { useState } from "react";
 import { observer, useCollection } from "@vantage-ui/client/react";
 import { toast } from "sonner";
@@ -12,9 +14,10 @@ import { Plus, X } from "lucide-react";
 import type { CardSteps, TodoSteps } from "@/vantage.gen";
 import { useDb } from "@/lib/db";
 import { usePeople, personOrName } from "@/lib/people";
+import { useProject } from "@/lib/project";
 import { errorText } from "@/lib/actions";
 import { cn } from "@/lib/utils";
-import { DueBadge } from "@/tools/todos/TodoRow";
+import { DueBadge, TickLock, useCanTick } from "@/tools/todos/TodoRow";
 import { Checkbox } from "./ui/checkbox";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -26,8 +29,9 @@ export type StepParent = { kind: "todo"; id: string } | { kind: "card"; id: stri
 type Step = TodoSteps | CardSteps;
 type StepFields = { title?: string; done?: boolean; assignee?: string | null; due_on?: string | null };
 
-export const Steps = observer(function Steps({ parent, projectId, membersOnly }: { parent: StepParent; projectId: string; membersOnly?: boolean }) {
+export const Steps = observer(function Steps({ parent, projectId, membersOnly, parentAssignees }: { parent: StepParent; projectId: string; membersOnly?: boolean; parentAssignees?: readonly string[] }) {
   const db = useDb();
+  const { isTeam } = useProject();
   const { items } = useCollection<Step>(parent.kind === "todo" ? db.todo_steps.where({ todo: parent.id }).sort("position", "asc") : db.card_steps.where({ card: parent.id }).sort("position", "asc"));
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
@@ -39,7 +43,7 @@ export const Steps = observer(function Steps({ parent, projectId, membersOnly }:
     if (!title.trim()) return;
     setBusy(true);
     const position = (items[items.length - 1]?.position ?? 0) + 1;
-    const fields = { title: title.trim(), position, done: false, assignee: assignee[0] ?? null, due_on: due };
+    const fields = { title: title.trim(), position, done: false, assignee: isTeam ? (assignee[0] ?? null) : null, due_on: due };
     const r = parent.kind === "todo" ? await db.todo_steps.create({ todo: parent.id, ...fields }) : await db.card_steps.create({ card: parent.id, ...fields });
     setBusy(false);
     if (!r.ok) return toast.error(errorText(r.error));
@@ -51,7 +55,7 @@ export const Steps = observer(function Steps({ parent, projectId, membersOnly }:
   return (
     <div className="flex flex-col gap-1">
       {items.map((s) => (
-        <StepRow key={s.id} step={s} projectId={projectId} membersOnly={membersOnly} />
+        <StepRow key={s.id} step={s} projectId={projectId} membersOnly={membersOnly} parentAssignees={parentAssignees} />
       ))}
       {adding ? (
         <form
@@ -63,9 +67,11 @@ export const Steps = observer(function Steps({ parent, projectId, membersOnly }:
         >
           <Input autoFocus placeholder="Describe this step…" value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setAdding(false)} />
           <div className="flex flex-wrap items-center gap-2">
-            <div className="w-56">
-              <PersonPicker projectId={projectId} value={assignee} onChange={setAssignee} single membersOnly={membersOnly} placeholder="Assign someone…" />
-            </div>
+            {isTeam && (
+              <div className="w-56">
+                <PersonPicker projectId={projectId} value={assignee} onChange={setAssignee} single membersOnly={membersOnly} placeholder="Assign someone…" />
+              </div>
+            )}
             <DatePicker value={due} onChange={setDue} placeholder="Due date…" />
             <Button size="sm" type="submit" disabled={busy || !title.trim()}>
               Add step
@@ -84,8 +90,10 @@ export const Steps = observer(function Steps({ parent, projectId, membersOnly }:
   );
 });
 
-const StepRow = observer(function StepRow({ step, projectId, membersOnly }: { step: Step; projectId: string; membersOnly?: boolean }) {
+const StepRow = observer(function StepRow({ step, projectId, membersOnly, parentAssignees }: { step: Step; projectId: string; membersOnly?: boolean; parentAssignees?: readonly string[] }) {
   const { byId } = usePeople();
+  const canTick = useCanTick([step.assignee.id, ...(parentAssignees ?? [])]);
+  const { isTeam } = useProject();
   const who = personOrName(byId, step.assignee.id, step["assignee.name"]);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(step.title ?? "");
@@ -97,7 +105,9 @@ const StepRow = observer(function StepRow({ step, projectId, membersOnly }: { st
 
   return (
     <div className="group/step flex items-center gap-2 rounded-md px-1 py-0.5 hover:bg-muted/50">
-      <Checkbox checked={!!step.done} onCheckedChange={(v) => void save({ done: v === true })} aria-label={step.done ? "Mark step not done" : "Mark step done"} />
+      <TickLock locked={!canTick} what="steps">
+        <Checkbox checked={!!step.done} disabled={!canTick} onCheckedChange={(v) => void save({ done: v === true })} aria-label={step.done ? "Mark step not done" : "Mark step done"} />
+      </TickLock>
       {editing ? (
         <Input
           autoFocus
@@ -121,11 +131,15 @@ const StepRow = observer(function StepRow({ step, projectId, membersOnly }: { st
           {step.title}
         </button>
       )}
-      <PersonPicker projectId={projectId} value={step.assignee.id ? [step.assignee.id] : []} onChange={(ids) => void save({ assignee: ids[0] ?? null })} single membersOnly={membersOnly}>
-        <button type="button" className="rounded-full text-xs text-muted-foreground hover:bg-accent">
-          {who ? <PersonChip person={who} /> : <span className="px-2 opacity-0 group-hover/step:opacity-100">Assign</span>}
-        </button>
-      </PersonPicker>
+      {isTeam ? (
+        <PersonPicker projectId={projectId} value={step.assignee.id ? [step.assignee.id] : []} onChange={(ids) => void save({ assignee: ids[0] ?? null })} single membersOnly={membersOnly}>
+          <button type="button" className="rounded-full text-xs text-muted-foreground hover:bg-accent">
+            {who ? <PersonChip person={who} /> : <span className="px-2 opacity-0 group-hover/step:opacity-100">Assign</span>}
+          </button>
+        </PersonPicker>
+      ) : (
+        who && <span className="text-xs"><PersonChip person={who} /></span>
+      )}
       <DatePicker value={step.due_on} onChange={(d) => void save({ due_on: d })}>
         <button type="button" className="text-xs text-muted-foreground">
           {step.due_on ? <DueBadge due={step.due_on} done={!!step.done} /> : <span className="px-2 opacity-0 group-hover/step:opacity-100">Due date</span>}

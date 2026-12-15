@@ -40,6 +40,9 @@ invariants:
       # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
       - { type: action, name: sign_up }
       - { type: action, name: accept_invitation }
+      # complete_todo and reopen_todo stand in for this rule first (lib/team.rhai tick_refusal).
+      - { type: action, name: complete_todo }
+      - { type: action, name: reopen_todo }
 hook:
   normalise: |
     if op == "insert" {

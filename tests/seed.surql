@@ -58,6 +58,8 @@ CREATE todo_step:hosting_1 SET project = project:bakery, todo = todo:hosting, ti
 CREATE todo_step:hosting_2 SET project = project:bakery, todo = todo:hosting, title = "Nightly backup job", assignee = person:ben, due_on = d"2026-12-16T00:00:00Z", position = 2;
 CREATE todo_step:photos_1 SET project = project:bakery, todo = todo:photos, title = "Breads", assignee = person:clara, position = 1;
 CREATE todo_step:photos_2 SET project = project:bakery, todo = todo:photos, title = "Pastries", assignee = person:clara, position = 2;
+CREATE todo_step:menu_1 SET project = project:bakery, todo = todo:menu, title = "Check the prices", position = 1;
+CREATE todo_step:domain_1 SET project = project:bakery, todo = todo:domain, title = "Renew for two years", assignee = person:ben, done = true, position = 1;
 
 -- Message board
 CREATE message:kickoff SET project = project:bakery, subject = "Welcome to the bakery project", body = "<p>Hello everyone! This is where we will share news about the new site. Questions are welcome in the comments.</p>", category = message_category:announce, pinned = true, author = person:ada, created_at = d"2026-11-10T11:00:00Z", client_visible = true;
