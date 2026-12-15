@@ -123,6 +123,21 @@ cases:
     patch: { project: "project:hiring", done: false }
     expect: refused
 
+  # A to-do the caller can't read (deleted, or hidden from them) gives no fallback to the row's
+  # own project: refused for everyone signed in, the team included.
+  - name: nobody ticks a step whose to-do can't be read
+    as: member.ben
+    record: { id: "todo_step:orphan" }
+    patch: { done: true }
+    expect: refused
+
+  - name: nobody removes an assignment whose to-do can't be read
+    as: member.ben
+    table: todo_assignee
+    record: { id: "todo_assignee:orphan_ben" }
+    delete: true
+    expect: refused
+
   - name: a team member assigns a client to a to-do
     as: member.ben
     table: todo_assignee

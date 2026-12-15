@@ -59,6 +59,10 @@ CREATE todo_step:hosting_2 SET project = project:bakery, todo = todo:hosting, ti
 CREATE todo_step:photos_1 SET project = project:bakery, todo = todo:photos, title = "Breads", assignee = person:clara, position = 1;
 CREATE todo_step:photos_2 SET project = project:bakery, todo = todo:photos, title = "Pastries", assignee = person:clara, position = 2;
 CREATE todo_step:menu_1 SET project = project:bakery, todo = todo:menu, title = "Check the prices", position = 1;
+-- Rows left behind by a deleted to-do (todo:deleted never exists): the step and assignment hooks
+-- refuse every signed-in write to them (tests/access/ticking.yaml); the desktop cleans them up.
+CREATE todo_step:orphan SET project = project:bakery, todo = todo:deleted, title = "Left behind by a deleted to-do", position = 1;
+CREATE todo_assignee:orphan_ben SET project = project:bakery, todo = todo:deleted, person = person:ben;
 CREATE todo_step:domain_1 SET project = project:bakery, todo = todo:domain, title = "Renew for two years", assignee = person:ben, done = true, position = 1;
 
 -- Message board

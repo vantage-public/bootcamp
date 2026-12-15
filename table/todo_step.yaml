@@ -45,16 +45,11 @@ hook:
       // one written) and that to-do's own project, never by a project or to-do the write supplies.
       let tid = if op == "insert" { record.todo } else { stored.todo };
       let todo = table("todo").get(tid);
-      let project = ();
-      if todo != () {
-        project = todo.project;
-      } else if op != "insert" {
-        // A step left behind by a deleted to-do: only the team sees it (its row rule follows the
-        // to-do's list), so its stored project decides.
-        project = stored.project;
-      } else {
-        throw "That to-do isn't available";
-      }
+      // A to-do the caller can't read may be hidden from them rather than deleted, and a hook has
+      // no unrestricted read to tell the two apart, so there is no fallback: refused for every
+      // signed-in person. (A step left behind by a deleted to-do is cleaned up from the desktop.)
+      if todo == () { throw "That to-do isn't available"; }
+      let project = todo.project;
       if record.project != () && `${record.project}` != `${project}` { throw "A step belongs to its to-do's project"; }
       if op != "insert" && `${record.project}` != `${stored.project}` { throw "A step can't move to another project"; }
       // Moving a step to another to-do: the team only, and only within the project.
