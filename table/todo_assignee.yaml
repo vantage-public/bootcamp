@@ -27,10 +27,55 @@ invariants:
       # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
       - { type: action, name: sign_up }
       - { type: action, name: accept_invitation }
+      # complete_todo and reopen_todo stand in for this rule first (lib/team.rhai tick_refusal).
+      - { type: action, name: complete_todo }
+      - { type: action, name: reopen_todo }
 hook:
   before_insert: |
-    if record.project == () && record.todo != () {
-      let p = table("todo").get(record.todo);
-      if p != () { record.project = p.project; }
+    // The project is always the to-do's own (read from the to-do as the caller sees it): a
+    // written project that differs is refused, so it can't steer the team check below.
+    import "team" as team;
+    let tp = team::todo_project(table("todo"), record.todo);
+    if session != () && session.person != () && tp == () { throw "That to-do isn't available"; }
+    if tp != () {
+      if record.project != () && `${record.project}` != `${tp}` { throw "An assignment belongs to its to-do's project"; }
+      record.project = tp;
     }
+    // Who a to-do is assigned to is changed by the project's team only (lib/team.rhai).
+    let why = team::assign_refusal(table("membership"), session, tp);
+    if why != () { throw why; }
     record
+  validate: |
+    if op != "insert" && session != () && session.person != () {
+      import "team" as team;
+      // An assignment never moves to another to-do or project; the stored to-do decides.
+      if `${record.todo}` != `${stored.todo}` || `${record.project}` != `${stored.project}` {
+        throw "An assignment can't move to another to-do";
+      }
+      let tp = team::todo_project(table("todo"), stored.todo);
+      // The placeholder hand-over (lib/claim.rhai) points a placeholder's row at the accepting
+      // person; nothing else is a client's to change.
+      let handover = tp != () && team::is_handover(table("person"), table("invitation"), session, tp, stored.person, record.person);
+      if !handover {
+        let why = team::assign_refusal(table("membership"), session, tp);
+        if why != () { throw why; }
+      }
+    }
+  before_delete: |
+    if session != () && session.person != () {
+      import "team" as team;
+      let tp = team::todo_project(table("todo"), row.todo);
+      // A to-do the caller can't read may be hidden from them rather than deleted, and a hook has
+      // no unrestricted read to tell the two apart, so there is no fallback: refused for every
+      // signed-in person. (A row left behind by a deleted to-do is cleaned up from the desktop.)
+      if tp == () { throw "That to-do isn't available"; }
+      // The hand-over drops a placeholder's row when the accepting person is already assigned.
+      let ph = table("person").get(row.person);
+      let dup = tp != () && ph != () && ph.placeholder == true
+        && table("todo_assignee").where("todo", row.todo).where("person", session.person).count() > 0
+        && table("invitation").where("project", tp).where("person", row.person).count() > 0;
+      if !dup {
+        let why = team::assign_refusal(table("membership"), session, tp);
+        if why != () { throw why; }
+      }
+    }

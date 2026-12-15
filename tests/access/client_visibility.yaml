@@ -18,7 +18,8 @@ cases:
   - name: a client can't see the steps of a team-only to-do
     as: client.clara
     table: todo_step
-    list: { count: 2 }
+    # The launch checklist's four steps (photos x2, menu, domain), not hosting's two.
+    list: { count: 4 }
 
   - name: a client sees client-visible to-do lists only
     as: client.clara

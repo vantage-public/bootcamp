@@ -1,0 +1,164 @@
+# Ticking steps of to-dos (the todo_step validate hook, lib/team.rhai tick_refusal): the team ticks
+# any step; a client only a step assigned to them, or any step of a to-do assigned to them.
+# To-dos themselves are ticked only through complete_todo / reopen_todo (the `todos` entity doesn't
+# take `completed`); their client branches are scenarios in tests/scenarios/core.yaml.
+app: bootcamp
+table: todo_step
+cases:
+  - name: a client ticks a step assigned to her
+    as: client.clara
+    record: { id: "todo_step:photos_1" }
+    patch: { done: true }
+    expect: allowed
+
+  - name: a client ticks an unassigned step of a to-do assigned to her
+    as: client.clara
+    record: { id: "todo_step:menu_1" }
+    patch: { done: true }
+    expect: allowed
+
+  - name: a client can't untick a step assigned to someone else
+    as: client.clara
+    record: { id: "todo_step:domain_1" }
+    patch: { done: false }
+    expect: refused
+
+  - name: a client can't take a step and tick it in one write
+    as: client.clara
+    record: { id: "todo_step:domain_1" }
+    patch: { assignee: "person:clara", done: false }
+    expect: refused
+
+  - name: a client still renames a step she can see
+    as: client.clara
+    record: { id: "todo_step:domain_1" }
+    patch: { title: Renew for three years }
+    expect: allowed
+
+  - name: a client of the project can't tick another client's step
+    as: mixed.dan
+    record: { id: "todo_step:photos_1" }
+    patch: { done: true }
+    expect: refused
+
+  - name: a team member ticks a step assigned to a client
+    as: member.ben
+    record: { id: "todo_step:photos_1" }
+    patch: { done: true }
+    expect: allowed
+
+  # Who a to-do or step is assigned to is changed by the team only (lib/team.rhai assign_refusal),
+  # so a client can't make a to-do hers and then tick it.
+  - name: a client can't assign herself to a to-do
+    as: client.clara
+    table: todo_assignee
+    insert: { project: "project:bakery", todo: "todo:domain", person: "person:clara" }
+    expect: refused
+
+  - name: a client can't take over someone else's assignment
+    as: client.clara
+    table: todo_assignee
+    record: { id: "todo_assignee:menu_ada" }
+    patch: { person: "person:clara" }
+    expect: refused
+
+  - name: a client can't remove someone from a to-do
+    as: client.clara
+    table: todo_assignee
+    record: { id: "todo_assignee:menu_ada" }
+    delete: true
+    expect: refused
+
+  - name: a client can't take herself off a to-do either
+    as: client.clara
+    table: todo_assignee
+    record: { id: "todo_assignee:menu_clara" }
+    delete: true
+    expect: refused
+
+  - name: a client can't assign a step to herself
+    as: client.clara
+    record: { id: "todo_step:domain_1" }
+    patch: { assignee: "person:clara" }
+    expect: refused
+
+  - name: a client can't add a step assigned to herself
+    as: client.clara
+    insert: { project: "project:bakery", todo: "todo:domain", title: "Mine now", assignee: "person:clara", done: false }
+    expect: refused
+
+  - name: a client still adds an unassigned step
+    as: client.clara
+    insert: { project: "project:bakery", todo: "todo:domain", title: "Check the renewal email", done: false }
+    expect: allowed
+
+  # The project and to-do the checks go by are read from the stored to-do, never from the write.
+  - name: a client can't pass the check with a foreign project on a new assignment
+    as: client.clara
+    table: todo_assignee
+    insert: { project: "project:hiring", todo: "todo:domain", person: "person:clara" }
+    expect: refused
+
+  - name: a client here, team member elsewhere, can't assign himself by naming his other project
+    as: mixed.dan
+    table: todo_assignee
+    insert: { project: "project:hiring", todo: "todo:domain", person: "person:dan" }
+    expect: refused
+
+  - name: a client can't re-point a step to her own to-do to tick it
+    as: client.clara
+    record: { id: "todo_step:domain_1" }
+    patch: { todo: "todo:menu", done: false }
+    expect: refused
+
+  - name: a client can't move a step to another to-do at all
+    as: client.clara
+    record: { id: "todo_step:domain_1" }
+    patch: { todo: "todo:menu" }
+    expect: refused
+
+  - name: a client here, team member elsewhere, can't tick by naming his other project
+    as: mixed.dan
+    record: { id: "todo_step:domain_1" }
+    patch: { project: "project:hiring", done: false }
+    expect: refused
+
+  # A to-do the caller can't read (deleted, or hidden from them) gives no fallback to the row's
+  # own project: refused for everyone signed in, the team included.
+  - name: nobody ticks a step whose to-do can't be read
+    as: member.ben
+    record: { id: "todo_step:orphan" }
+    patch: { done: true }
+    expect: refused
+
+  - name: nobody removes an assignment whose to-do can't be read
+    as: member.ben
+    table: todo_assignee
+    record: { id: "todo_assignee:orphan_ben" }
+    delete: true
+    expect: refused
+
+  - name: a team member assigns a client to a to-do
+    as: member.ben
+    table: todo_assignee
+    insert: { project: "project:bakery", todo: "todo:domain", person: "person:clara" }
+    expect: allowed
+
+  - name: a team member removes someone from a to-do
+    as: member.ben
+    table: todo_assignee
+    record: { id: "todo_assignee:menu_ada" }
+    delete: true
+    expect: allowed
+
+  - name: a team member reassigns a step
+    as: member.ben
+    record: { id: "todo_step:domain_1" }
+    patch: { assignee: "person:clara" }
+    expect: allowed
+
+  - name: an owner unticks a step assigned to someone else
+    as: member.ada
+    record: { id: "todo_step:domain_1" }
+    patch: { done: false }
+    expect: allowed

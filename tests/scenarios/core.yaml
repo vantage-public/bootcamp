@@ -22,8 +22,9 @@ scenarios:
           - menu_activity.count() == 1
           - menu_activity.first().verb == "completed"
           - menu_activity.first().client_visible == true
-        # open question: may a client tick a to-do assigned to them? (today: yes, if they can see it)
-        what_if: [already-complete, client-ticks-their-todo]
+        # User's decision: a client ticks a to-do only when it is assigned to them.
+        what_if: [already-complete, client-ticks-their-todo, client-ticks-someone-elses-todo,
+          member-ticks-someone-elses-todo, client-ticks-a-hidden-todo, outsider-ticks-a-todo]
       - step: They untick it again
         clock: +5m
         do: { record: $menu, action: reopen_todo }
@@ -32,6 +33,73 @@ scenarios:
           - menu.completed_at == ()
           - menu.completed_by == ()
           - menu_activity.count() == 2
+        what_if: [client-reopens-their-todo, client-reopens-someone-elses-todo]
+
+  client-ticks-their-todo:
+    steps:
+      - step: Clara ticks the to-do assigned to her
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          set("todo_assignee", "todo_assignee:menu_clara", #{ project: "project:bakery", todo: "todo:menu", person: "person:clara" });
+        assert:
+          - menu.completed == true
+          - menu.completed_by == "person:clara"
+          - menu_activity.count() == 1
+
+  client-ticks-someone-elses-todo:
+    steps:
+      - step: Clara can't tick a to-do assigned to someone else
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          set("todo_assignee", "todo_assignee:menu_ada", #{ project: "project:bakery", todo: "todo:menu", person: "person:ada" });
+        fails: "You can only tick to-dos assigned to you"
+
+  member-ticks-someone-elses-todo:
+    steps:
+      - step: Ben, on the team, ticks a to-do assigned to someone else
+        as: { app: bootcamp, person: "person:ben", name: "Ben Ortiz", kind: "member" }
+        before: |
+          set("account", "person:ben", #{ name: "Ben Ortiz", email: "ben@bootcamp.test", kind: "member" });
+          set("todo_assignee", "todo_assignee:menu_ada", #{ project: "project:bakery", todo: "todo:menu", person: "person:ada" });
+        assert:
+          - menu.completed == true
+          - menu.completed_by == "person:ben"
+
+  client-ticks-a-hidden-todo:
+    steps:
+      - step: Clara can't tick a to-do of a list hidden from clients, even assigned to her
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          set(menu, #{ todolist: "todolist:internal" });
+          set("todo_assignee", "todo_assignee:menu_clara", #{ project: "project:bakery", todo: "todo:menu", person: "person:clara" });
+        fails: "You can only tick to-dos assigned to you"
+
+  outsider-ticks-a-todo:
+    steps:
+      - step: Someone outside the project can't tick its to-dos
+        as: { app: bootcamp, person: "person:nina", name: "Nina New", kind: "member" }
+        before: |
+          set("account", "person:nina", #{ name: "Nina New", email: "nina@bootcamp.test", kind: "member" });
+        fails: "Only the project's people can tick its to-dos"
+
+  client-reopens-their-todo:
+    steps:
+      - step: Clara unticks the to-do assigned to her
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+          set("todo_assignee", "todo_assignee:menu_clara", #{ project: "project:bakery", todo: "todo:menu", person: "person:clara" });
+
+  client-reopens-someone-elses-todo:
+    steps:
+      - step: Clara can't untick a to-do assigned to someone else
+        as: { app: bootcamp, person: "person:clara", name: "Clara Lind", kind: "client" }
+        before: |
+          set("account", "person:clara", #{ name: "Clara Lind", email: "clara@client.test", kind: "client" });
+        fails: "You can only tick to-dos assigned to you"
 
   already-complete:
     steps:
@@ -102,6 +170,11 @@ scenarios:
           set("event_participant", "event_participant:pat_kick", #{ project: "project:bakery", event: "event:pat1", person: "person:pat" });
           set("event_participant", "event_participant:clara_kick", #{ project: "project:bakery", event: "event:pat1", person: "person:clara" });
           set("event_participant", "event_participant:pat_only", #{ project: "project:bakery", event: "event:pat2", person: "person:pat" });
+          set("todo", "todo:pat2", #{ project: "project:bakery", todolist: "todolist:launch", title: "Send the logo", position: 2, completed: false });
+          set("todo_assignee", "todo_assignee:pat_menu", #{ project: "project:bakery", todo: "todo:menu", person: "person:pat" });
+          set("todo_assignee", "todo_assignee:clara_menu", #{ project: "project:bakery", todo: "todo:menu", person: "person:clara" });
+          set("todo_assignee", "todo_assignee:pat_logo", #{ project: "project:bakery", todo: "todo:pat2", person: "person:pat" });
+          set("todo_step", "todo_step:pat_step", #{ project: "project:bakery", todo: "todo:menu", title: "Proof-read", assignee: "person:pat", done: false, position: 1 });
         do: { action: invite_person, args: { project: $bakery, email: "Pat@Client.test", role: client } }
         assert:
           - result.result == "invited"
@@ -135,6 +208,11 @@ scenarios:
           - table("event_participant").get("event_participant:pat_kick") == ()
           - table("event_participant").where("event", "event:pat1").count() == 1
           - table("event_participant").get("event_participant:pat_only").person == "person:clara"
+          # to-do assignments and steps the same way, though a client can't otherwise change them
+          - table("todo_assignee").get("todo_assignee:pat_menu") == ()
+          - table("todo_assignee").where("todo", "todo:menu").count() == 1
+          - table("todo_assignee").get("todo_assignee:pat_logo").person == "person:clara"
+          - table("todo_step").get("todo_step:pat_step").assignee == "person:clara"
         what_if: [team-member-accepts-a-placeholder-invitation, inviter-accepts-a-placeholder-invitation, placeholder-with-history-elsewhere]
 
   team-member-accepts-a-placeholder-invitation:

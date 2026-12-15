@@ -5,12 +5,20 @@ table: todo
 label: Mark incomplete
 icon: RefreshCw
 when: 'row.completed'
+# Exceptions on the row rules (datasource project and client_visible, todo and todo_assignee `id`),
+# so scenario tests prove the client check: tick_refusal stands in for them first (a membership
+# in the to-do's project; a client only in a list visible to clients, on a to-do assigned to them).
 # atomic: the reopened to-do and its activity line land together.
 atomic: true
 body: |
-  if !row.completed { fail("This to-do is not complete"); }
   let me = session.person;
   let list = table("todolist").get(row.todolist);
+  // A client ticks only to-dos assigned to them; the team ticks any (lib/team.rhai).
+  import "team" as team;
+  let why = team::tick_refusal(table("membership"), table("todo_assignee"), session, row.project, row.id, (), false,
+    list != () && list.client_visible);
+  if why != () { fail(why); }
+  if !row.completed { fail("This to-do is not complete"); }
   table("todo").patch(row.id, #{ completed: false, completed_at: (), completed_by: () });
   table("activity").insert(#{ project: row.project, actor: me, verb: "reopened", subject_kind: "todo",
     todo: row.id, summary: row.title, at: now(), client_visible: list != () && list.client_visible });

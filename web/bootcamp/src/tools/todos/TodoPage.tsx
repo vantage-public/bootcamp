@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PersonPicker } from "@/components/PersonPicker";
+import { PersonChip } from "@/components/Avatar";
 import { DatePicker } from "@/components/DatePicker";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { RichTextView } from "@/components/RichTextView";
@@ -26,7 +27,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { BookmarkButton } from "@/components/BookmarkButton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAssigneesByTodo } from "./data";
-import { useTick } from "./TodoRow";
+import { TickLock, useCanTick, useTick } from "./TodoRow";
 import { Steps } from "@/components/Steps";
 
 /** One to-do: /projects/:p/todos/:todoKey. */
@@ -66,6 +67,9 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
   const { byId } = usePeople();
   const { checked, tick } = useTick(todo);
   const assignees = useAssigneesByTodo({ todo: todo.id }).get(todo.id) ?? [];
+  const assigneeIds = assignees.map((a) => a.person.id);
+  const canTick = useCanTick(assigneeIds);
+  const { isTeam } = useProject();
   const [editingTitle, setEditingTitle] = useState(false);
   const [title, setTitle] = useState(todo.title ?? "");
   const [editingNotes, setEditingNotes] = useState(false);
@@ -112,7 +116,9 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
     >
       <div className="mx-auto max-w-3xl">
         <div className="flex items-start gap-3">
-          <Checkbox className="mt-1.5 size-6" checked={checked} onCheckedChange={(v) => void tick(v === true)} aria-label={todo.completed ? "Mark incomplete" : "Mark complete"} />
+          <TickLock locked={!canTick} what="to-dos">
+            <Checkbox className="mt-1.5 size-6" checked={checked} disabled={!canTick} onCheckedChange={(v) => void tick(v === true)} aria-label={todo.completed ? "Mark incomplete" : "Mark complete"} />
+          </TickLock>
           {editingTitle ? (
             <form
               className="flex flex-1 gap-2"
@@ -145,7 +151,14 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
         <dl className="mt-6 grid grid-cols-[7.5rem_1fr] items-start gap-x-4 gap-y-4 pl-9 text-sm">
           <dt className="pt-1.5 font-medium text-muted-foreground">Assigned to</dt>
           <dd>
-            <PersonPicker projectId={projectId} value={assignees.map((a) => a.person.id)} known={assignees.map((a) => a.person)} onChange={(ids) => void setAssignees(ids)} placeholder="Assign people…" />
+            {isTeam ? (
+              <PersonPicker projectId={projectId} value={assigneeIds} known={assignees.map((a) => a.person)} onChange={(ids) => void setAssignees(ids)} placeholder="Assign people…" />
+            ) : (
+              // A client sees who it is assigned to but doesn't change it (the server refuses it).
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {assignees.length ? assignees.map((a) => <PersonChip key={a.person.id} person={a.person} />) : <span className="text-muted-foreground">Nobody</span>}
+              </div>
+            )}
           </dd>
           <dt className="pt-1.5 font-medium text-muted-foreground">Due on</dt>
           <dd>
@@ -196,7 +209,7 @@ const TodoDetail = observer(function TodoDetail({ todo, crumbs, projectId }: { t
           </dd>
           <dt className="pt-1 font-medium text-muted-foreground">Steps</dt>
           <dd>
-            <Steps parent={{ kind: "todo", id: todo.id }} projectId={projectId} />
+            <Steps parent={{ kind: "todo", id: todo.id }} projectId={projectId} parentAssignees={assigneeIds} />
           </dd>
         </dl>
 
