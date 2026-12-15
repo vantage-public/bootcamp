@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Wordmark } from "@/shell/Wordmark";
+import { openAbout } from "@/SplashGate";
 
 /** The centred card the sign-in, sign-up and invite screens share. */
 export function AuthFrame({ title, subtitle, children, footer }: { title: string; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode }) {
@@ -12,6 +13,9 @@ export function AuthFrame({ title, subtitle, children, footer }: { title: string
         <div className="mt-5">{children}</div>
       </div>
       {footer && <div className="mt-4 text-sm text-muted-foreground">{footer}</div>}
+      <button type="button" onClick={openAbout} className="mt-6 text-xs text-muted-foreground hover:text-foreground hover:underline">
+        About Bootcamp
+      </button>
     </div>
   );
 }

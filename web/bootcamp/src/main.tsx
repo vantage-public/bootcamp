@@ -9,9 +9,12 @@ import { SessionProvider } from "@/lib/session";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConnectionGate } from "./ConnectionGate";
 import { App } from "./App";
+import { SplashGate } from "./SplashGate";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
+    {/* the About splash: on a browser session's first visit, over sign-in or the app */}
+    <SplashGate />
     <VantageProvider db={db} fallback={<ConnectionGate />}>
       <ConnectionGate>
         <SessionProvider>
