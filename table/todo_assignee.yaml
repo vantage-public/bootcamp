@@ -65,9 +65,10 @@ hook:
     if session != () && session.person != () {
       import "team" as team;
       let tp = team::todo_project(table("todo"), row.todo);
-      // A row left behind by a deleted to-do: only the team sees it (its row rule follows the
-      // to-do's list), so its stored project decides.
-      if tp == () { tp = row.project; }
+      // A to-do the caller can't read may be hidden from them rather than deleted, and a hook has
+      // no unrestricted read to tell the two apart, so there is no fallback: refused for every
+      // signed-in person. (A row left behind by a deleted to-do is cleaned up from the desktop.)
+      if tp == () { throw "That to-do isn't available"; }
       // The hand-over drops a placeholder's row when the accepting person is already assigned.
       let ph = table("person").get(row.person);
       let dup = tp != () && ph != () && ph.placeholder == true
