@@ -142,6 +142,14 @@
   Jennifer, Nicole, Josh, Victor, Steve). The project is back to its starting columns, root
   folder and "created" line. A probe list "QA probe list" in the bakery (with its activity line)
   was made and deleted.
+- Bootcamp-only screenshot run (screenshot agent, 2026-12-15 09:50-09:58). Staging, all undone:
+  Ada's membership of "Making a Podcast" (membership:01a273d8-3941-…) was deleted so the
+  project and its "created" line stayed off Home and the jump box, then put back with the same
+  id, person, project, role and created_at. As Ada in the browser, uploaded "menu-draft.png"
+  (a generated 800×600 gradient image, our own) to the bakery's Docs & Files root for the docs
+  shot; deleted afterwards with its "uploaded a file" activity line (no comments or boosts).
+  Opening the Move from Basecamp sheet on "Website Redesign" moved nothing. The sign-ins left
+  two new session rows (Ada, Clara), as earlier runs did.
 
 ## Decisions
 - 2026-12-14: no second Basecamp user for now (invite limit); test authors and assignees
