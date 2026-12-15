@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from "react-router";
 import { observer } from "@vantage-ui/client/react";
-import { CalendarClock, CheckSquare, Bookmark, Activity, LogOut } from "lucide-react";
+import { CalendarClock, CheckSquare, Bookmark, Activity, Info, LogOut } from "lucide-react";
+import { openAbout } from "@/SplashGate";
 import { useSession, useMe } from "@/lib/session";
 import { usePeople, personOrName } from "@/lib/people";
 import { paths } from "@/lib/paths";
@@ -37,6 +38,9 @@ export const BottomBar = observer(function BottomBar() {
             <div>{me.kind === "client" ? "Client" : "Team member"}</div>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={openAbout}>
+            <Info /> About Bootcamp
+          </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={async () => {
               await signOut();

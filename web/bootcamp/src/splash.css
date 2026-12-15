@@ -1,0 +1,92 @@
+/* The About splash (Splash.tsx): a dark green-grey with the app's green (index.css --primary),
+   so it reads as Bootcamp's own. Loaded with the splash's chunk only. */
+.splash {
+  --s-bg: #0f1714; --s-surface1: #16211d; --s-surface2: #1d2a25; --s-line: rgba(255, 255, 255, .08);
+  --s-text1: #eef3f0; --s-text2: #b3c0b9; --s-text3: #8a9891;
+  --s-accent: #1f6f5c; --s-accent-hover: #26836c; --s-accent-text: #7fd1b6;
+  position: fixed; inset: 0; z-index: 90; overflow-y: auto; scrollbar-gutter: stable both-edges;
+  color: var(--s-text2); font-size: 14px;
+  background-color: var(--s-bg);
+  background-image:
+    radial-gradient(900px 520px at 80% -10%, rgba(31, 111, 92, .32), transparent 65%),
+    radial-gradient(700px 480px at 0% 110%, rgba(214, 170, 92, .10), transparent 60%);
+  animation: splash-in .25s ease-out;
+}
+@keyframes splash-in { from { opacity: 0; } }
+.splash-frame { display: flex; min-height: 100%; align-items: center; justify-content: center; padding: 16px; }
+.splash-card { width: 100%; max-width: 1040px; padding: 32px 36px; border: 1px solid var(--s-line); border-radius: 14px;
+  background: var(--s-surface1); box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.splash code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .86em; padding: 0 4px;
+  border-radius: 3px; background: rgba(255, 255, 255, .06); }
+
+.splash-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.splash-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700;
+  letter-spacing: -.01em; color: var(--s-text1); }
+.splash-brand svg { width: 30px; height: 30px; }
+.splash-made { display: inline-flex; align-items: center; gap: 10px; }
+.splash-made img { height: 22px; width: auto; filter: invert(1); }
+.splash-kicker { margin: 0; font: 500 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--s-accent-text); }
+
+.splash-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; margin-top: 24px; }
+.splash-intro { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.splash-intro p { margin: 0; line-height: 1.55; }
+.splash h1 { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -.025em; color: var(--s-text1); }
+.splash-lead { font-size: 15.5px; color: var(--s-text1); }
+.splash-prompt { margin: 0; padding: 14px 16px; border: 1px solid var(--s-line); border-left: 3px solid var(--s-accent-text);
+  border-radius: 8px; background: var(--s-surface2); }
+.splash-prompt blockquote { margin: 8px 0; font-size: 17px; font-weight: 500; line-height: 1.4; color: var(--s-text1); }
+.splash-prompt blockquote::before { content: "“"; color: var(--s-accent-text); }
+.splash-prompt blockquote::after { content: "”"; color: var(--s-accent-text); }
+.splash-prompt p { font-size: 12.5px; color: var(--s-text3); }
+
+.splash-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: auto; padding-top: 4px; }
+.splash-primary, .splash-outline { display: inline-flex; align-items: center; gap: 8px; padding: 9px 20px; border-radius: 6px;
+  font-size: 14.5px; font-weight: 500; text-decoration: none; transition: background .15s, border-color .15s; }
+.splash-primary { border: 1px solid var(--s-accent); background: var(--s-accent); color: #fff;
+  box-shadow: 0 4px 24px -8px rgba(31, 111, 92, .8); }
+.splash-primary:hover { background: var(--s-accent-hover); border-color: var(--s-accent-hover); }
+.splash-primary:focus-visible, .splash-outline:focus-visible, .splash-more:focus-visible {
+  outline: 2px solid var(--s-accent-text); outline-offset: 2px; }
+.splash-outline { border: 1px solid rgba(255, 255, 255, .16); color: var(--s-text1); }
+.splash-outline:hover { border-color: var(--s-accent-text); background: rgba(31, 111, 92, .15); }
+.splash-more { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--s-accent-text); font-size: 13px; font-weight: 500; }
+.splash-more:hover { text-decoration: underline; }
+
+.splash-numbers { display: flex; flex-direction: column; gap: 18px; min-width: 0; justify-content: center; }
+.splash-stats h2 { margin-bottom: 8px; }
+.splash-stats dl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.splash-tile { padding: 12px 14px; border: 1px solid var(--s-line); border-radius: 10px; background: var(--s-surface2); }
+.splash-tile dd { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
+  font-variant-numeric: tabular-nums; color: var(--s-text1); }
+.splash-tile dt { margin-top: 2px; font-size: 12.5px; font-weight: 500; color: var(--s-accent-text); }
+.splash-tile p { margin: 2px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--s-text3); }
+.splash-small { margin: 0; font-size: 11.5px; line-height: 1.45; color: var(--s-text3); }
+
+.splash-parts { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--s-line); scroll-margin-top: 20px; }
+.splash-parts h2 { margin: 6px 0 16px; font-size: 24px; font-weight: 600; letter-spacing: -.02em; color: var(--s-text1); }
+.splash-parts > .splash-small { margin-top: 12px; }
+.splash-list { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.splash-list li { padding: 12px 14px; border: 1px solid var(--s-line); border-radius: 10px; background: var(--s-surface2); }
+.splash-list h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--s-text1); }
+.splash-list h3 span { margin-right: 8px; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--s-text3); }
+.splash-list p { display: flex; gap: 8px; margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; }
+.splash-list b { flex-shrink: 0; font-weight: 600; }
+.splash-list em { font-style: normal; font-weight: 500; }
+.splash-list .byhand { color: var(--s-text3); }
+.splash-list .byhand b { color: #f08a7e; }
+.splash-list .byhand em { color: var(--s-text2); }
+.splash-list .vantage { color: var(--s-text1); }
+.splash-list .vantage b { color: #5fd08f; }
+.splash-list .vantage em { color: var(--s-accent-text); }
+
+@media (max-width: 900px) {
+  .splash-hero { grid-template-columns: 1fr; gap: 28px; }
+  .splash-list { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .splash-card { padding: 22px 18px; }
+  .splash h1 { font-size: 30px; }
+  .splash-stats dl { grid-template-columns: 1fr; }
+  .splash-tile dd { white-space: normal; }
+}
