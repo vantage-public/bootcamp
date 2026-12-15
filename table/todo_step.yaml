@@ -41,24 +41,45 @@ hook:
   validate: |
     if session != () && session.person != () {
       import "team" as team;
-      let todo = table("todo").get(record.todo);
-      let project = if record.project != () { record.project } else if todo != () { todo.project } else { () };
+      // Every check below goes by the to-do the step belonged to before the write (on insert, the
+      // one written) and that to-do's own project, never by a project or to-do the write supplies.
+      let tid = if op == "insert" { record.todo } else { stored.todo };
+      let todo = table("todo").get(tid);
+      let project = ();
+      if todo != () {
+        project = todo.project;
+      } else if op != "insert" {
+        // A step left behind by a deleted to-do: only the team sees it (its row rule follows the
+        // to-do's list), so its stored project decides.
+        project = stored.project;
+      } else {
+        throw "That to-do isn't available";
+      }
+      if record.project != () && `${record.project}` != `${project}` { throw "A step belongs to its to-do's project"; }
+      if op != "insert" && `${record.project}` != `${stored.project}` { throw "A step can't move to another project"; }
+      // Moving a step to another to-do: the team only, and only within the project.
+      if op != "insert" && `${record.todo}` != `${stored.todo}` {
+        let why = team::team_refusal(table("membership"), session, project, "Moves of steps between to-dos");
+        if why != () { throw why; }
+        let to = table("todo").get(record.todo);
+        if to == () || `${to.project}` != `${project}` { throw "A step can only move to a to-do of the same project"; }
+      }
       // Who a step is assigned to: the project's team only (lib/team.rhai assign_refusal), except
       // the placeholder hand-over pointing a placeholder's step at the accepting person.
       let before = if op == "insert" { () } else { stored.assignee };
       if `${record.assignee}` != `${before}`
-        && !(op != "insert" && team::is_handover(table("person"), table("invitation"), session, stored.project, before, record.assignee)) {
+        && !(op != "insert" && team::is_handover(table("person"), table("invitation"), session, project, before, record.assignee)) {
         let why = team::assign_refusal(table("membership"), session, project);
         if why != () { throw why; }
       }
       // Ticking or unticking a step: a client only on a step assigned to them, or on any step of a
       // to-do assigned to them; the team on any (lib/team.rhai tick_refusal). Judged on the step's
-      // assignee before the write.
+      // assignee and to-do before the write.
       let was = if op == "insert" { false } else { stored.done == true };
       if (record.done == true) != was {
         let assignee = if op == "insert" { record.assignee } else { stored.assignee };
         let list = if todo != () { table("todolist").get(todo.todolist) } else { () };
-        let why = team::tick_refusal(table("membership"), table("todo_assignee"), session, project, record.todo,
+        let why = team::tick_refusal(table("membership"), table("todo_assignee"), session, project, tid,
           assignee, true, list != () && list.client_visible);
         if why != () { throw why; }
       }

@@ -7,11 +7,14 @@
 //
 // Returns the refusal text, or () when the write may go on. The hook throws it itself: a throw
 // inside a module function reaches the hook as a runtime error, not as a refusal.
-// No session (the desktop, a signed-out sign_up) or no project yet: nothing to check here.
+// No session (the desktop, a signed-out sign_up): nothing to check here. A signed-in person with
+// no project to check against, or no membership in it, is refused (never a silent pass).
 fn team_refusal(memberships, session, project, what) {
-  if session == () || session.person == () || project == () { return (); }
+  if session == () || session.person == () { return (); }
+  if project == () { return `${what} need a project`; }
   let m = memberships.where("project", project).where("person", session.person).first();
-  if m != () && m.role == "client" { return `${what} are for the project's team only`; }
+  if m == () { return "You are not in this project"; }
+  if m.role == "client" { return `${what} are for the project's team only`; }
   ()
 }
 
@@ -86,15 +89,18 @@ fn parent_refusal(folders, stored, record) {
 // client_visible. complete_todo and reopen_todo are exceptions on the row rules (so scenario
 // tests can prove this), so this also stands in for them: membership, and a client's list.
 // No session (the desktop): nothing to check.
+// `project` must be the to-do's own project (read from the to-do, never from the written row);
+// only assignee rows of that project count.
 fn tick_refusal(memberships, assignees, session, project, todo, step_assignee, is_step, visible) {
   if session == () || session.person == () { return (); }
   let noun = if is_step { "steps" } else { "to-dos" };
+  if project == () || todo == () { return `You can only tick ${noun} assigned to you`; }
   let m = memberships.where("project", project).where("person", session.person).first();
   if m == () { return `Only the project's people can tick its ${noun}`; }
   if m.role != "client" { return (); }
   if visible != true { return `You can only tick ${noun} assigned to you`; }
   if is_step && step_assignee != () && `${step_assignee}` == `${session.person}` { return (); }
-  if assignees.where("todo", todo).where("person", session.person).count() > 0 { return (); }
+  if assignees.where("todo", todo).where("project", project).where("person", session.person).count() > 0 { return (); }
   `You can only tick ${noun} assigned to you`
 }
 
@@ -113,9 +119,18 @@ fn is_handover(people, invitations, session, project, from, to) {
 }
 
 // Who a to-do or a step is assigned to is changed by the project's team only (owners, members),
-// never by a client: assignment decides what a client may tick (tick_refusal).
+// never by a client: assignment decides what a client may tick (tick_refusal). `project` must be
+// read from the to-do (todo_project), never taken from the written row.
 fn assign_refusal(memberships, session, project) {
   team_refusal(memberships, session, project, "Changes to who a to-do is assigned to")
+}
+
+// The project of a to-do, read from the to-do itself (as the caller sees it), or () when the
+// to-do is missing or hidden. `todos` is table("todo").
+fn todo_project(todos, todo) {
+  if todo == () { return (); }
+  let t = todos.get(todo);
+  if t == () { () } else { t.project }
 }
 
 fn col_label(col) {
