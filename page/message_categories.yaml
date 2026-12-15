@@ -1,9 +1,22 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Message categories
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "The categories every project's message board shares.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "message_categories" })' }
   - kind: binder
     name: message_categories
     observe: message_category
     params:
-      columns: [name, emoji, position]
+      columns:
+        emoji: { label: Emoji, width: 70 }
+        name: { label: Category }
+        position: { label: Position, width: 80 }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: position, direction: asc }

@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The confirm step of every admin fix on the desktop. The page body passes the fix's own plan:
+# actions.admin_confirm(#{ title, what }), where `what` is the sentence the admin_* script
+# answered without `apply` (exactly what will change and what it writes).
+kind: confirm
+dialog:
+  title: "${row.title}"
+  description: "${row.what}"
+  confirm_label: Apply fix
+  cancel_label: Leave it
+  confirm_style: danger
+  size: md

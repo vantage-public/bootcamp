@@ -1,13 +1,27 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Chat
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project's chat (team only). Edit or delete a line posted by mistake; chat writes no activity.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "chat_lines" })' }
   - kind: binder
     name: chat_lines
     observe: chat_line
     params:
       columns:
-        body: { label: Line }
+        body: { label: Line, pin: true, width: 320 }
         author.name: { label: By }
         project.name: { label: Project }
+        filename: { label: File }
+        content_type: { label: Type }
         created_at: { label: Posted, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, author]
+      allow_add: false

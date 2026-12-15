@@ -1,13 +1,27 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Boosts
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Short reactions on items, comments and chat lines. Delete one that shouldn't be there.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "boosts" })' }
   - kind: binder
     name: boosts
     observe: boost
     params:
       columns:
-        content: { label: Boost }
+        content: { label: Boost, pin: true }
         author.name: { label: By }
-        client_visible: {}
+        project.name: { label: Project }
+        client_visible: { label: Visible to clients }
         created_at: { label: Given, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, author, client_visible]
+      allow_add: false
+      allow_edit: false

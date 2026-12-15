@@ -15,3 +15,16 @@ columns:
   created_at: { type: timestamp, time_precision: minutes, label: Joined }
   basecamp_id: { type: int, label: Basecamp id }
   placeholder: { type: bool, label: Not signed up yet, default: false }   # made by a move; sign_up claims it
+# The desktop People page drills from a person into what names them (binder tabs). The tabs read
+# under the desktop's full access; nothing else (no API entity) uses these relations.
+references:
+  memberships: { table: membership, kind: has_many, foreign_key: person }
+  sessions: { table: session, kind: has_many, foreign_key: person }
+  invitations_sent: { table: invitation, kind: has_many, foreign_key: invited_by }
+  invitations_for: { table: invitation, kind: has_many, foreign_key: person }
+  assigned_todos: { table: todo_assignee, kind: has_many, foreign_key: person }
+  messages_written: { table: message, kind: has_many, foreign_key: author }
+  docs_written: { table: doc, kind: has_many, foreign_key: author }
+  files_uploaded: { table: upload, kind: has_many, foreign_key: uploaded_by }
+  comments_written: { table: comment, kind: has_many, foreign_key: author }
+  activity: { table: activity, kind: has_many, foreign_key: actor }

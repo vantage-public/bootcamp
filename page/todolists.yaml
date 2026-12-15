@@ -1,9 +1,60 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: To-do lists
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project's to-do lists. A list's to-dos, steps and assignees follow its Visible to clients setting.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "todolists" })' }
   - kind: binder
     name: todolists
     observe: todolist
     params:
-      columns: [name, project.name, todo_count, done_count, client_visible, position]
+      columns:
+        name: { label: List, pin: true }
+        project.name: { label: Project }
+        todo_count: { label: To-dos }
+        done_count: { label: Completed }
+        client_visible: { label: Visible to clients }
+        created_by.name: { label: Created by }
+        position: { label: Position, width: 80 }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: name, direction: asc }
+      filter: [project, client_visible, created_by]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Show to clients
+          icon: Eye
+          when: 'row.client_visible != true'
+          action: |
+            let a = #{ kind: "todolist", id: `${row.id}`, visible: true };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Show this list to clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now visible to clients", "success");
+        - label: Hide from clients
+          icon: EyeOff
+          when: 'row.client_visible == true'
+          action: |
+            let a = #{ kind: "todolist", id: `${row.id}`, visible: false };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Hide this list from clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now hidden from clients", "success");
+        - label: Change who made it…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who made "${row.name}"?` });
+            let a = #{ kind: "todolist", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change who made it?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Changed", "success");

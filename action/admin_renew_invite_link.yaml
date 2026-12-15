@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): give an open invitation a new link code, so a lost
+# or leaked link stops working and a fresh one can be sent. Email, role, project and the
+# placeholder it names stay. (invitation's `id` rule refuses a token change to everyone else.)
+kind: script
+label: New invite link
+params:
+  invitation: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+  token: { type: string, required: false }
+# atomic: the new code and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let inv = table("invitation").get(args.invitation);
+  if inv == () { fail("That invitation doesn't exist"); }
+  if inv.accepted_at != () { fail("This invitation was already used; invite again instead"); }
+  let p = table("project").get(inv.project);
+  let pname = if p == () { `${inv.project}` } else { p.name };
+  let what = `The invite link for ${inv.email} (${inv.role} in ${pname}) gets a new code; the old link stops working. Writes: invitation.token, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  let token = random_string(24);
+  table("invitation").patch(inv.id, #{ token: token });
+  admin::line(table("activity"), inv.project, `new invite link for ${inv.email}`);
+  #{ what: what, applied: true, token: token }

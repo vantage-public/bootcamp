@@ -1,9 +1,80 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Docs
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Documents in every project's Docs & Files.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "docs" })' }
   - kind: binder
     name: docs
     observe: doc
     params:
-      columns: [title, folder.title, project.name, author.name, client_visible, created_at]
+      columns:
+        title: { label: Doc, pin: true, width: 240 }
+        folder.title: { label: Folder }
+        project.name: { label: Project }
+        author.name: { label: Author }
+        client_visible: { label: Visible to clients }
+        comment_count: { label: Comments }
+        created_at: { label: Created, render: relative }
+        updated_at: { label: Updated, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, folder, author, client_visible]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Show to clients
+          icon: Eye
+          when: 'row.client_visible != true'
+          action: |
+            let a = #{ kind: "doc", id: `${row.id}`, visible: true };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Show this doc to clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now visible to clients", "success");
+        - label: Hide from clients
+          icon: EyeOff
+          when: 'row.client_visible == true'
+          action: |
+            let a = #{ kind: "doc", id: `${row.id}`, visible: false };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Hide this doc from clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now hidden from clients", "success");
+        - label: Move to another folder…
+          icon: Folder
+          action: |
+            let f = actions.admin_move_file_form(#{ project: `${row.project}`, title: `Move "${row.title}"` });
+            let a = #{ kind: "doc", id: `${row.id}`, to: f.to };
+            let plan = actions.admin_move_item(a);
+            if !actions.admin_confirm(#{ title: "Move this doc?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_move_item(a);
+            toast("Moved", "success");
+        - label: Change author…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who wrote "${row.title}"?` });
+            let a = #{ kind: "doc", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change the author?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Author changed", "success");
+        - label: Delete with everything on it
+          icon: Trash2
+          action: |
+            let a = #{ kind: "doc", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this doc?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");

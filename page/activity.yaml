@@ -1,15 +1,30 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Activity
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project's activity feed, newest first. Turn on Admin fixes for the changes made from this window.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "activity" })' }
   - kind: binder
     name: activity
     observe: activity
     params:
       columns:
-        summary: { label: What }
-        verb: { label: Did, labels: { created: Created, completed: Completed, reopened: Reopened, commented: Commented, moved: Moved, updated: Updated, archived: Archived, invited: Invited, joined: Joined, uploaded: Uploaded, boosted: Boosted }, color: { success: [completed], warning: [reopened], muted: [archived], blue: [moved, uploaded], cyan: [commented, boosted], magenta: [invited, joined] } }
+        summary: { label: What, pin: true, width: 360 }
+        verb: { label: Did, labels: { created: Created, completed: Completed, reopened: Reopened, commented: Commented, moved: Moved, updated: Updated, archived: Archived, invited: Invited, joined: Joined, uploaded: Uploaded, boosted: Boosted, admin_fix: Admin fix }, color: { success: [completed], warning: [reopened], muted: [archived], blue: [moved, uploaded], cyan: [commented, boosted], magenta: [invited, joined], danger: [admin_fix] } }
         subject_kind: { label: Item, labels: { project: Project, todolist: To-do list, todo: To-do, message: Message, event: Event, card: Card, doc: Doc, upload: File, folder: Folder, comment: Comment, chat_line: Chat line } }
         actor.name: { label: By }
         project.name: { label: Project }
+        client_visible: { label: Visible to clients }
         at: { label: When, render: relative }
       default_sort: { column: at, direction: desc }
+      filter: [project, verb, subject_kind, actor, client_visible, ">=at"]
+      filters:
+        - { label: Admin fixes, column: verb, value: admin_fix, default: false }
+      allow_add: false
+      allow_edit: false

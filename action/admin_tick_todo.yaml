@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): complete a to-do on someone's behalf (completed_by is
+# that person, who must be in the project), or reopen it. complete_todo and reopen_todo, run
+# from the desktop, would leave completed_by empty (the desktop has no person).
+kind: script
+label: Complete or reopen for someone
+params:
+  todo: { type: string }
+  done: { type: bool }
+  person: { type: string, required: false }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the to-do and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let t = table("todo").get(args.todo);
+  if t == () { fail("That to-do doesn't exist"); }
+  let done = args.done == true;
+  if (t.completed == true) == done { fail(if done { "This to-do is already complete" } else { "This to-do is still open" }); }
+  let what = "";
+  let summary = "";
+  let change = #{};
+  if done {
+    let p = if args.person == () { () } else { table("person").get(args.person) };
+    if p == () { fail("Pick who completed it"); }
+    if table("membership").where("project", t.project).where("person", p.id).count() == 0 { fail(`${p.name} isn't in this to-do's project`); }
+    what = `To-do "${t.title}" is marked complete by ${p.name}, now. Writes: todo.completed, completed_at, completed_by, one admin_fix activity line.`;
+    summary = `"${t.title}" completed on behalf of ${p.name}`;
+    change = #{ completed: true, completed_at: now(), completed_by: p.id };
+  } else {
+    let by = admin::person_name(table("person"), t.completed_by);
+    what = `To-do "${t.title}" (completed by ${by}) is reopened. Writes: todo.completed (false), completed_at and completed_by cleared, one admin_fix activity line.`;
+    summary = `"${t.title}" reopened`;
+    change = #{ completed: false, completed_at: (), completed_by: () };
+  }
+  if args.apply != true { return #{ what: what, applied: false }; }
+  table("todo").patch(t.id, change);
+  admin::line(table("activity"), t.project, summary);
+  #{ what: what, applied: true }

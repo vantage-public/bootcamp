@@ -1,14 +1,36 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Sessions
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Web sign-ins, 30 days each. The token is never stored (the row id is its hash).", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "sessions" })' }
   - kind: binder
     name: sessions
     observe: session
     params:
       columns:
-        person.name: { label: Person }
-        kind: { labels: { member: Member, client: Client }, color: { blue: [member], cyan: [client] } }
-        expires_at: { label: Expires, render: relative }
+        person.name: { label: Person, pin: true }
+        name: { label: Name }
+        kind: { label: Kind, labels: { member: Member, client: Client }, color: { blue: [member], cyan: [client] } }
+        expires_at: { label: Expires, render: relative, freshness: true }
       default_sort: { column: expires_at, direction: desc }
+      filter: [person, kind]
       allow_add: false
       allow_edit: false
+      allow_delete: false
+      row_actions:
+        - label: Sign this person out everywhere
+          icon: LogOut
+          action: |
+            let a = #{ person: `${row.person}` };
+            let plan = actions.admin_sign_out(a);
+            if !actions.admin_confirm(#{ title: "Sign out everywhere?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_sign_out(a);
+            toast("Signed out everywhere", "success");

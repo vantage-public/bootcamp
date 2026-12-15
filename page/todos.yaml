@@ -1,10 +1,83 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: To-dos
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every to-do. Select one for its assignees, steps and comments. Tick and move them with the right-click fixes, not by editing Completed.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "todos" })' }
   - kind: binder
     name: todos
     observe: todo
     params:
-      columns: [title, todolist.name, project.name, due_on, completed, completed_by.name, step_count, comment_count]
+      columns:
+        title: { label: To-do, pin: true, width: 260 }
+        todolist.name: { label: List }
+        project.name: { label: Project }
+        due_on: { label: Due, date_precision: day }
+        completed: { label: Done }
+        completed_by.name: { label: Completed by }
+        created_by.name: { label: Added by }
+        step_count: { label: Steps }
+        comment_count: { label: Comments }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
-      row_actions: [complete_todo, reopen_todo]
+      filter: [project, todolist, completed, created_by, completed_by, ">=due_on", "<=due_on"]
+      filters:
+        - { label: Open only, column: completed, value: false, default: false }
+      allow_add: false
+      allow_delete: false
+      toolbar:
+        - label: Remove left-behind rows
+          icon: Eraser
+          action: |
+            let plan = actions.admin_remove_orphans();
+            if !actions.admin_confirm(#{ title: "Remove left-behind steps and assignments?", what: plan.what }) { return; }
+            let done = actions.admin_remove_orphans(#{ apply: true });
+            toast(`Removed ${done.removed}`, "success");
+      row_actions:
+        - label: Complete for someone…
+          icon: CircleCheck
+          when: 'row.completed != true'
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who completed "${row.title}"?` });
+            let a = #{ todo: `${row.id}`, done: true, person: f.person };
+            let plan = actions.admin_tick_todo(a);
+            if !actions.admin_confirm(#{ title: "Complete this to-do?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_tick_todo(a);
+            toast("Completed", "success");
+        - label: Reopen
+          icon: RotateCcw
+          when: 'row.completed == true'
+          action: |
+            let a = #{ todo: `${row.id}`, done: false };
+            let plan = actions.admin_tick_todo(a);
+            if !actions.admin_confirm(#{ title: "Reopen this to-do?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_tick_todo(a);
+            toast("Reopened", "success");
+        - label: Move to another list…
+          icon: ListChecks
+          action: |
+            let f = actions.admin_move_todo_form(#{ project: `${row.project}`, title: `Move "${row.title}"` });
+            let a = #{ kind: "todo", id: `${row.id}`, to: f.to };
+            let plan = actions.admin_move_item(a);
+            if !actions.admin_confirm(#{ title: "Move this to-do?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_move_item(a);
+            toast("Moved", "success");
+        - label: Change who added it…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who added "${row.title}"?` });
+            let a = #{ kind: "todo", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change who added it?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Changed", "success");

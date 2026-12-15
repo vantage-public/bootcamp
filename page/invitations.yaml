@@ -1,15 +1,51 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Invitations
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Invitations by email. Only the link code turns one into a membership; the code is never shown, only copied.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "invitations" })' }
   - kind: binder
     name: invitations
     observe: invitation
     params:
       columns:
-        email: {}
+        email: { label: Email, pin: true, width: 220 }
         project.name: { label: Project }
-        role: { labels: { owner: Owner, member: Member, client: Client }, color: { magenta: [owner], blue: [member], cyan: [client] } }
+        role: { label: Role, labels: { owner: Owner, member: Member, client: Client }, color: { magenta: [owner], blue: [member], cyan: [client] } }
+        person.name: { label: For placeholder, tooltip: "Accepting this invitation hands this placeholder's history in the project to the new account." }
         invited_by.name: { label: Invited by }
         created_at: { label: Sent, render: relative }
-        accepted_at: { label: Accepted }
+        accepted_at: { label: Accepted, render: relative }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, role, invited_by]
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      row_actions:
+        - { label: Copy invite code, icon: Copy, copy: token }
+        - label: New invite link
+          icon: RefreshCw
+          when: 'row.accepted_at == ()'
+          action: |
+            let a = #{ invitation: `${row.id}` };
+            let plan = actions.admin_renew_invite_link(a);
+            if !actions.admin_confirm(#{ title: `New link for ${row.email}?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_renew_invite_link(a);
+            toast("New link made; copy it with Copy invite code", "success");
+        - label: Withdraw
+          icon: Trash2
+          when: 'row.accepted_at == ()'
+          action: |
+            let a = #{ invitation: `${row.id}` };
+            let plan = actions.admin_withdraw_invitation(a);
+            if !actions.admin_confirm(#{ title: `Withdraw the invitation for ${row.email}?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_withdraw_invitation(a);
+            toast("Invitation withdrawn", "success");

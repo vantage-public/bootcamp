@@ -1,0 +1,293 @@
+# Admin fixes from the desktop (action/admin_*.yaml): each one answers a plan without
+# `apply`, writes only with `apply: true`, and leaves one admin_fix activity line. They run as
+# the desktop's own session; anything else is refused (scenario web-caller-is-refused).
+fixtures: demo
+vars:
+  bakery: { record: project, id: "project:bakery" }
+  ben_m: { record: membership, id: "membership:bakery_ben" }
+  ada_m: { record: membership, id: "membership:bakery_ada" }
+  menu: { record: todo, id: "todo:menu" }
+  bakery_members: { vista: membership, where: { project: "project:bakery" } }
+  fixes: { vista: activity, where: { project: "project:bakery", verb: "admin_fix" } }
+
+scenarios:
+  memberships:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: The plan for making Ben an owner says what changes and writes nothing
+        do: { action: admin_set_role, args: { membership: $ben_m, role: owner } }
+        assert:
+          - result.applied == false
+          - result.what.contains("from member to owner")
+          - ben_m.role == "member"
+          - fixes.count() == 0
+      - step: Applied, Ben is an owner and the fix is in the activity
+        do: { action: admin_set_role, args: { membership: $ben_m, role: owner, apply: true } }
+        assert:
+          - ben_m.role == "owner"
+          - fixes.count() == 1
+          - fixes.first().client_visible == false
+          - fixes.first().summary.contains("Ben Okafor")
+        what_if: [web-caller-is-refused, demote-the-only-owner, same-role]
+      - step: Ada, no longer the only owner, is removed from the project
+        do: { action: admin_remove_membership, args: { membership: $ada_m, apply: true } }
+        assert:
+          - ada_m == ()
+          - bakery_members.count() == 2
+          - fixes.count() == 2
+        what_if: [remove-the-only-owner]
+      - step: Ada is added back as a member, with no invitation
+        do: { action: admin_add_membership, args: { person: "person:ada", project: $bakery, role: member, apply: true } }
+        assert:
+          - bakery_members.count() == 3
+          - bakery_members.where("person", "person:ada").first().role == "member"
+          - fixes.count() == 3
+        what_if: [add-someone-already-in]
+
+  web-caller-is-refused:
+    steps:
+      - step: Ada, signed in to the web app, can't run an admin fix
+        as: { app: bootcamp, person: "person:ada", name: "Ada Moreno", kind: "member" }
+        before: |
+          set("account", "person:ada", #{ name: "Ada Moreno", email: "ada@bootcamp.test", kind: "member" });
+        fails: "only from the desktop app"
+
+  demote-the-only-owner:
+    steps:
+      - step: Ada, the only owner, can't be made a member
+        do: { action: admin_set_role, args: { membership: $ada_m, role: member, apply: true } }
+        fails: "only owner"
+
+  same-role:
+    steps:
+      - step: Setting the role a person already has is refused
+        do: { action: admin_set_role, args: { membership: $ben_m, role: member, apply: true } }
+        fails: "already member"
+
+  remove-the-only-owner:
+    steps:
+      - step: The project's only owner can't be removed
+        before: |
+          set(ben_m, #{ role: "member" });
+        do: { action: admin_remove_membership, args: { membership: $ada_m, apply: true } }
+        fails: "only owner"
+
+  add-someone-already-in:
+    steps:
+      - step: Adding someone who is already in the project is refused
+        do: { action: admin_add_membership, args: { person: "person:ben", project: $bakery, role: client, apply: true } }
+        fails: "already in"
+
+  invitations:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: An open invitation gets a new link code
+        before: |
+          set("invitation", "invitation:erin", #{ project: "project:bakery", email: "erin@example.test", role: "member", token: "old-code-0001", invited_by: "person:ben" });
+        do: { action: admin_renew_invite_link, args: { invitation: "invitation:erin", apply: true } }
+        assert:
+          - result.token.len() == 24
+          - table("invitation").get("invitation:erin").token == result.token
+          - table("invitation").get("invitation:erin").token != "old-code-0001"
+          - table("invitation").get("invitation:erin").role == "member"
+          - fixes.count() == 1
+        what_if: [renew-a-used-invitation]
+      - step: It is withdrawn
+        do: { action: admin_withdraw_invitation, args: { invitation: "invitation:erin", apply: true } }
+        assert:
+          - table("invitation").get("invitation:erin") == ()
+          - fixes.count() == 2
+
+  renew-a-used-invitation:
+    steps:
+      - step: A used invitation gets no new link
+        before: |
+          set("invitation", "invitation:erin", #{ project: "project:bakery", email: "erin@example.test", role: "member", token: "old-code-0001", accepted_at: "2026-12-14T09:00:00Z" });
+        do: { action: admin_renew_invite_link, args: { invitation: "invitation:erin", apply: true } }
+        fails: "already used"
+
+  hand-over:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: Pat's history in the bakery goes to Clara, who signed up without the link
+        before: |
+          set("person", "person:pat", #{ name: "Pat Client", email: "pat@client.test", kind: "client", placeholder: true, basecamp_id: 53700070 });
+          set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
+          set("comment", "comment:pat1", #{ project: "project:bakery", todo: "todo:menu", author: "person:pat", body: "Looks good" });
+          set("message", "message:pat1", #{ project: "project:bakery", subject: "From the old board", author: "person:pat", client_visible: true });
+          set("todo_assignee", "todo_assignee:pat_menu", #{ project: "project:bakery", todo: "todo:menu", person: "person:pat" });
+          set("invitation", "invitation:pat", #{ project: "project:bakery", email: "pat@client.test", role: "client", token: "pat-link-0002", person: "person:pat" });
+        do: { action: admin_hand_over, args: { placeholder: "person:pat", person: "person:clara", project: $bakery, apply: true } }
+        assert:
+          - result.deleted == true
+          - table("person").get("person:pat") == ()
+          - table("person").get("person:clara").basecamp_id == 53700070
+          - table("comment").get("comment:pat1").author == "person:clara"
+          - table("message").get("message:pat1").author == "person:clara"
+          - table("todo_assignee").get("todo_assignee:pat_menu").person == "person:clara"
+          # Clara was already a client of the bakery: Pat's membership is dropped, not doubled
+          - bakery_members.where("person", "person:clara").count() == 1
+          - table("invitation").get("invitation:pat") == ()
+          - fixes.count() == 1
+        what_if: [hand-over-to-a-placeholder, hand-over-a-signed-up-person]
+
+  hand-over-to-a-placeholder:
+    steps:
+      - step: A placeholder is never handed to another placeholder
+        before: |
+          set("person", "person:pat", #{ name: "Pat Client", placeholder: true });
+          set("person", "person:pip", #{ name: "Pip Moved", placeholder: true });
+          set("membership", "membership:pat", #{ project: "project:bakery", person: "person:pat", role: "client" });
+        do: { action: admin_hand_over, args: { placeholder: "person:pat", person: "person:pip", project: $bakery, apply: true } }
+        fails: "placeholder too"
+
+  hand-over-a-signed-up-person:
+    steps:
+      - step: Only a placeholder's history is handed over
+        do: { action: admin_hand_over, args: { placeholder: "person:ben", person: "person:clara", project: $bakery, apply: true } }
+        fails: "has signed up"
+
+  items:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: The author of a message is corrected to Ben
+        before: |
+          set("message", "message:m1", #{ project: "project:bakery", subject: "Opening hours", author: "person:ada", client_visible: false });
+        do: { action: admin_set_author, args: { kind: message, id: "message:m1", person: "person:ben", apply: true } }
+        assert:
+          - table("message").get("message:m1").author == "person:ben"
+          - fixes.count() == 1
+          - fixes.first().summary.contains("Opening hours")
+        what_if: [author-outside-the-project]
+      - step: The message is shown to clients, with its comment following
+        before: |
+          set("comment", "comment:m1c", #{ project: "project:bakery", message: "message:m1", author: "person:ada", body: "Agreed", client_visible: false });
+        do: { action: admin_client_visible, args: { kind: message, id: "message:m1", visible: true, apply: true } }
+        assert:
+          - table("message").get("message:m1").client_visible == true
+          - table("comment").get("comment:m1c").client_visible == true
+          - fixes.count() == 2
+          # admin lines are project-level, so the item's new setting doesn't reach them
+          - fixes.where("client_visible", true).count() == 0
+      - step: Ben's to-do is completed on his behalf
+        do: { action: admin_tick_todo, args: { todo: $menu, done: true, person: "person:ben", apply: true } }
+        assert:
+          - menu.completed == true
+          - menu.completed_by == "person:ben"
+          - fixes.count() == 3
+        what_if: [complete-for-an-outsider]
+      - step: It is reopened
+        do: { action: admin_tick_todo, args: { todo: $menu, done: false, apply: true } }
+        assert:
+          - menu.completed == false
+          - menu.completed_by == ()
+          - fixes.count() == 4
+      - step: It moves to the team-only list, at the bottom
+        do: { action: admin_move_item, args: { kind: todo, id: $menu, to: "todolist:internal", apply: true } }
+        assert:
+          - menu.todolist == "todolist:internal"
+          - menu.position == 1
+          - fixes.count() == 5
+        what_if: [move-to-another-project]
+      - step: The message is deleted with its comment, through delete_message
+        do: { action: admin_delete_item, args: { kind: message, id: "message:m1", apply: true } }
+        assert:
+          - table("message").get("message:m1") == ()
+          - table("comment").get("comment:m1c") == ()
+          - fixes.count() == 6
+
+  author-outside-the-project:
+    steps:
+      - step: The author must be in the item's project
+        before: |
+          set("message", "message:m1", #{ project: "project:bakery", subject: "Opening hours", author: "person:ada", client_visible: false });
+          set("person", "person:nina", #{ name: "Nina New" });
+        do: { action: admin_set_author, args: { kind: message, id: "message:m1", person: "person:nina", apply: true } }
+        fails: "isn't in this item's project"
+
+  complete-for-an-outsider:
+    steps:
+      - step: A to-do is completed only on behalf of someone in its project
+        before: |
+          set("person", "person:nina", #{ name: "Nina New" });
+        do: { action: admin_tick_todo, args: { todo: $menu, done: true, person: "person:nina", apply: true } }
+        fails: "isn't in this to-do's project"
+
+  move-to-another-project:
+    steps:
+      - step: An item never moves to another project's list
+        before: |
+          set("project", "project:other", #{ name: "Other" });
+          set("todolist", "todolist:other", #{ project: "project:other", name: "Elsewhere" });
+        do: { action: admin_move_item, args: { kind: todo, id: $menu, to: "todolist:other", apply: true } }
+        fails: "within its own project"
+
+  basecamp:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: A linked project is unlinked from its Basecamp twin
+        before: |
+          set(bakery, #{ basecamp_id: 49894017 });
+        do: { action: admin_unlink_basecamp, args: { project: $bakery, apply: true } }
+        assert:
+          - bakery.basecamp_id == ()
+          - fixes.count() == 1
+        what_if: [unlink-an-unlinked-project]
+
+  unlink-an-unlinked-project:
+    steps:
+      - step: A project with no twin can't be unlinked
+        before: |
+          set(bakery, #{ basecamp_id: () });
+        do: { action: admin_unlink_basecamp, args: { project: $bakery, apply: true } }
+        fails: "isn't linked"
+
+  orphans:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: Steps and assignments of a deleted to-do are removed; the rest stay
+        before: |
+          set("todo_step", "todo_step:orphan", #{ project: "project:bakery", todo: "todo:deleted", title: "Left behind", done: false });
+          set("todo_assignee", "todo_assignee:orphan_ben", #{ project: "project:bakery", todo: "todo:deleted", person: "person:ben" });
+          set("todo_assignee", "todo_assignee:menu_ben", #{ project: "project:bakery", todo: "todo:menu", person: "person:ben" });
+        do: { action: admin_remove_orphans, args: { apply: true } }
+        assert:
+          - result.removed == 2
+          - table("todo_step").get("todo_step:orphan") == ()
+          - table("todo_assignee").get("todo_assignee:orphan_ben") == ()
+          - table("todo_assignee").get("todo_assignee:menu_ben") != ()
+          - fixes.count() == 1
+        what_if: [no-orphans]
+
+  accounts:
+    session: desktop
+    clock: 2026-12-15T10:00:00Z
+    steps:
+      - step: Ben gets a temporary password; the line names him in his project
+        before: |
+          set("account", "person:ben", #{ name: "Ben Okafor", email: "ben@bootcamp.test", kind: "member" });
+        do: { action: admin_set_password, args: { person: "person:ben", password: "temporary-pass-1", apply: true } }
+        assert:
+          - fixes.count() == 1
+          - fixes.first().summary.contains("Ben Okafor")
+        what_if: [short-password]
+
+  short-password:
+    steps:
+      - step: A temporary password has at least 8 characters
+        do: { action: admin_set_password, args: { person: "person:ben", password: "short", apply: true } }
+        fails: "at least 8 characters"
+
+  no-orphans:
+    steps:
+      - step: With nothing left behind there is nothing to do
+        before: |
+          set("todo_assignee", "todo_assignee:menu_ben", #{ project: "project:bakery", todo: "todo:menu", person: "person:ben" });
+        do: { action: admin_remove_orphans, args: { apply: true } }
+        fails: "Nothing is left behind"

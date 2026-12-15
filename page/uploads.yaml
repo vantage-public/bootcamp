@@ -1,9 +1,80 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Files
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Uploaded files in every project's Docs & Files. The bytes are never listed here.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "uploads" })' }
   - kind: binder
     name: uploads
     observe: upload
     params:
-      columns: [filename, folder.title, project.name, content_type, size, uploaded_by.name, created_at]
+      columns:
+        filename: { label: File, pin: true, width: 240 }
+        folder.title: { label: Folder }
+        project.name: { label: Project }
+        content_type: { label: Type }
+        size: { label: Size (bytes), color: { danger: ["<=1"] } }
+        uploaded_by.name: { label: Uploaded by }
+        client_visible: { label: Visible to clients }
+        created_at: { label: Uploaded, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, folder, uploaded_by, client_visible, "~content_type"]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Show to clients
+          icon: Eye
+          when: 'row.client_visible != true'
+          action: |
+            let a = #{ kind: "upload", id: `${row.id}`, visible: true };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Show this file to clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now visible to clients", "success");
+        - label: Hide from clients
+          icon: EyeOff
+          when: 'row.client_visible == true'
+          action: |
+            let a = #{ kind: "upload", id: `${row.id}`, visible: false };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Hide this file from clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now hidden from clients", "success");
+        - label: Move to another folder…
+          icon: Folder
+          action: |
+            let f = actions.admin_move_file_form(#{ project: `${row.project}`, title: `Move "${row.filename}"` });
+            let a = #{ kind: "upload", id: `${row.id}`, to: f.to };
+            let plan = actions.admin_move_item(a);
+            if !actions.admin_confirm(#{ title: "Move this file?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_move_item(a);
+            toast("Moved", "success");
+        - label: Change uploader…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who uploaded "${row.filename}"?` });
+            let a = #{ kind: "upload", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change the uploader?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Uploader changed", "success");
+        - label: Delete with everything on it
+          icon: Trash2
+          action: |
+            let a = #{ kind: "upload", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this file?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");

@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): change a person's role in a project. Refuses to
+# demote a project's only owner. Without `apply: true` it only answers what would change.
+kind: script
+label: Change role
+params:
+  membership: { type: string }
+  role: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the new role and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let m = table("membership").get(args.membership);
+  if m == () { fail("That membership doesn't exist"); }
+  if !["owner", "member", "client"].contains(args.role) { fail("A role is owner, member or client"); }
+  if m.role == args.role { fail(`They are already ${args.role} there`); }
+  if m.role == "owner" && table("membership").where("project", m.project).where("role", "owner").count() <= 1 {
+    fail("This is the project's only owner; make someone else owner first");
+  }
+  let who = admin::person_name(table("person"), m.person);
+  let p = table("project").get(m.project);
+  let pname = if p == () { `${m.project}` } else { p.name };
+  let note = if args.role == "client" {
+    " As a client they stop seeing card tables, chat, invitations and everything not marked visible to clients."
+  } else if m.role == "client" {
+    " On the team they see card tables, chat, invitations and items hidden from clients."
+  } else { "" };
+  let what = `${who}'s role in ${pname} changes from ${m.role} to ${args.role}.${note} Writes: membership.role, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  table("membership").patch(m.id, #{ role: args.role });
+  admin::line(table("activity"), m.project, `${who}'s role changed from ${m.role} to ${args.role}`);
+  #{ what: what, applied: true }

@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The Basecamp account's projects, read live through the cmd datasource (read-only).
+title: Basecamp projects
+body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Read live from Basecamp each time this page opens. Nothing here is stored.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "basecamp_projects" })' }
+  - kind: grid
+    name: basecamp_projects
+    observe: bc_project
+    params:
+      search: true
+      columns:
+        id: { label: Basecamp id, width: 110 }
+        name: { label: Name, pin: true }
+        status: { label: Status, labels: { active: Active, archived: Archived, playgrounded: Sample }, color: { success: [active], muted: [archived], cyan: [playgrounded] } }
+        description: { label: Description, width: 360 }
+      default_sort: { column: name, direction: asc }
+      row_actions:
+        - label: Open in Basecamp
+          icon: ExternalLink
+          action: 'open_url(row.url)'
+        - { label: Copy Basecamp id, icon: Copy, copy: id }

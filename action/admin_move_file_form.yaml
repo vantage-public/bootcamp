@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix on the Docs and Files pages: pick another folder of the same project (then
+# admin_move_item).
+kind: form
+dialog:
+  title: "${row.title}"
+  confirm_label: Next
+  size: sm
+form:
+  fields:
+    - { name: project, type: string, label: Project, readonly: true }
+    - name: to
+      label: Move to folder
+      widget: dropdown
+      option_label: title
+      options: |
+        table("folder").where("project", form["project"])

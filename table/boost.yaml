@@ -5,6 +5,7 @@ title: Boost
 columns:
   id: { type: string, flags: [id] }
   project: { type: string, references: project }
+  project.name: { type: string, label: Project }   # the desktop Boosts page; the API lists its own columns
   author: { type: string, references: { table: person, kind: has_one, name: author } }
   author.name: { type: string, label: Author }
   content: { type: string, flags: [mandatory, title] }

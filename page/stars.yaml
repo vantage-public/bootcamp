@@ -1,9 +1,24 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Stars
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Projects people pinned to the top of Home. Private to each person on the web.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "stars" })' }
   - kind: binder
     name: stars
     observe: star
     params:
-      columns: [project.name, person.name, created_at]
+      columns:
+        project.name: { label: Project, pin: true }
+        person.name: { label: Person }
+        created_at: { label: Starred, render: relative }
       default_sort: { column: created_at, direction: desc }
+      filter: [person, project]
+      allow_add: false
+      allow_edit: false

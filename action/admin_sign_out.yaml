@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): sign a person out everywhere. session.end_all deletes
+# every session row of theirs (the web app's 30-day sessions), so their next request is signed
+# out. Writes one admin_fix line in each project the person is in (team only).
+kind: script
+label: Sign out everywhere
+params:
+  person: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let p = table("person").get(args.person);
+  if p == () { fail("That person doesn't exist"); }
+  let n = table("session").where("person", p.id).count();
+  if n == 0 { fail(`${p.name} has no sessions`); }
+  let projects = table("membership").where("person", p.id).list();
+  let what = `${p.name}'s ${n} session(s) end: they are signed out on every device and sign in again with their password. Writes: deletes their session rows, an admin_fix activity line in each of their ${projects.len()} project(s).`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  session.end_all(p.id);
+  // atomic: one line per project, all or none.
+  atomic {
+    for m in projects { admin::line(table("activity"), m.project, `${p.name} signed out everywhere`); }
+  };
+  #{ what: what, applied: true }

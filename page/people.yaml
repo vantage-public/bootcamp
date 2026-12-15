@@ -1,14 +1,74 @@
 # yaml-language-server: $schema=./page-schema-1.json
+# Everyone: signed-up accounts and placeholders moved in from Basecamp. Reads `account` (the
+# identity table, datasource auth), so the password hash exists but is never shown (hidden).
 title: People
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Accounts and Basecamp placeholders. Select a person for their memberships, sessions, invitations and what they wrote.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "people" })' }
   - kind: binder
     name: people
     observe: account
     params:
       columns:
-        name: {}
-        email: {}
+        name: { pin: true }
+        email: { width: 220 }
+        kind: { label: Kind, labels: { member: Member, client: Client }, color: { blue: [member], cyan: [client] }, tooltip: "Set at sign-up from the invitation's role. A hint only: no rule reads it; access follows the membership role per project." }
+        placeholder: { label: Placeholder, tooltip: "Made by a move from Basecamp: no password, claimed only through an invitation that names it (or Hand over history)." }
+        basecamp_id: { label: Basecamp id, tooltip: "The Basecamp person this account was matched to; later moves match people by it first." }
         title: { label: Job title }
-        kind: { labels: { member: Member, client: Client }, color: { blue: [member], cyan: [client] } }
-        created_at: { label: Joined }
+        created_at: { label: Joined, render: relative }
       default_sort: { column: name, direction: asc }
+      filter: [kind, placeholder, "~email", basecamp_id]
+      filters:
+        - { label: Placeholders, column: placeholder, value: true, default: false }
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Add to a project…
+          icon: UserPlus
+          action: |
+            let f = actions.admin_membership_form();
+            let a = #{ person: `${row.id}`, project: f.project, role: f.role };
+            let plan = actions.admin_add_membership(a);
+            if !actions.admin_confirm(#{ title: `Add ${row.name} to a project?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_add_membership(a);
+            toast(`${row.name} added`, "success");
+        - label: Set a temporary password…
+          icon: Key
+          action: |
+            let f = actions.admin_password_form();
+            let a = #{ person: `${row.id}`, password: f.password };
+            let plan = actions.admin_set_password(a);
+            if !actions.admin_confirm(#{ title: `Set ${row.name}'s password?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_password(a);
+            toast("Password set; their sessions ended", "success");
+        - label: Sign out everywhere
+          icon: LogOut
+          action: |
+            let a = #{ person: `${row.id}` };
+            let plan = actions.admin_sign_out(a);
+            if !actions.admin_confirm(#{ title: `Sign ${row.name} out everywhere?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_sign_out(a);
+            toast(`${row.name} is signed out`, "success");
+        - label: Hand over history…
+          icon: Replace
+          when: 'row.placeholder == true'
+          action: |
+            let f = actions.admin_hand_over_form(row);
+            let a = #{ placeholder: `${row.id}`, person: f.person, project: f.project };
+            let plan = actions.admin_hand_over(a);
+            if !actions.admin_confirm(#{ title: `Hand over ${row.name}'s history?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_hand_over(a);
+            toast("History handed over", "success");
+        - { label: Copy id, icon: Copy, copy: id }

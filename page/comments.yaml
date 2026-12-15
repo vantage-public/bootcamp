@@ -1,14 +1,53 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Comments
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Comments on to-dos, messages, events, cards, docs and files. Each copies its item's Visible to clients setting.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "comments" })' }
   - kind: binder
     name: comments
     observe: comment
     params:
       columns:
-        body: { label: Comment }
+        body: { label: Comment, pin: true, width: 300 }
         author.name: { label: By }
         project.name: { label: Project }
-        client_visible: {}
+        todo.title: { label: To-do }
+        message.subject: { label: Message }
+        event.title: { label: Event }
+        card.title: { label: Card }
+        doc.title: { label: Doc }
+        upload.filename: { label: File }
+        client_visible: { label: Visible to clients }
         created_at: { label: Posted, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, author, client_visible]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Change author…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: "Who wrote this comment?" });
+            let a = #{ kind: "comment", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change the author?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Author changed", "success");
+        - label: Delete with its boosts
+          icon: Trash2
+          action: |
+            let a = #{ kind: "comment", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this comment?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");

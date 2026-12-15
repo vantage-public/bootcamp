@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix on the People page (placeholders): pick the project and the signed-up account that
+# take over the placeholder's history there (then admin_hand_over).
+kind: form
+dialog:
+  title: "Hand over ${row.name}'s history"
+  description: "One project at a time. Run it again for each project the placeholder is in."
+  confirm_label: Next
+  size: md
+form:
+  fields:
+    - { name: project, label: Project, widget: dropdown, references: project }
+    - name: person
+      label: Signed-up account
+      widget: dropdown
+      option_label: name
+      options: |
+        table("person").where("placeholder", false)

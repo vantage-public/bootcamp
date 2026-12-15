@@ -12,7 +12,7 @@ columns:
   project.name: { type: string, label: Project }
   actor: { type: string, references: { table: person, kind: has_one, name: actor } }
   actor.name: { type: string, label: Who }
-  verb: { type: string, enum: [created, completed, reopened, commented, moved, updated, archived, invited, joined, uploaded, boosted] }
+  verb: { type: string, enum: [created, completed, reopened, commented, moved, updated, archived, invited, joined, uploaded, boosted, admin_fix] }
   subject_kind: { type: string, label: Item kind, enum: [project, todolist, todo, message, event, card, doc, upload, folder, comment, chat_line] }
   summary: { type: string, flags: [title, searchable] }
   at: { type: timestamp, time_precision: minutes, label: When }

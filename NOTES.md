@@ -202,3 +202,19 @@ briefly, Ben's for the sign-in timing). "Shell" is the 4 the shell opens on ever
   FEEDBACK.md, not chased. The unread count is asked again after every activity change per open
   tab (549 counts while 52 moves landed); not idle traffic.
 - `stalls.max_ms` 587 and 489, both from over three hours before this pass; none since.
+
+### Desktop admin cleanup (chunk 16, 2026-12-15)
+
+Measured with `query_log` on, each page opened fresh and left 12-15 s.
+
+| page | queries on open | repeated | slowest | change |
+|---|---|---|---|---|
+| People (account, ten relation tabs) | 2 windows on `account` (first 5, then the next 100) | none | 1.9 ms | tabs load only when a row is selected |
+| Activity | 2 windows on `activity` | none | 2.8 ms | - |
+| To-dos | 3 windows on `todo` | none | 5.5 ms | - |
+| Every other admin page (26) | opened in turn: no WARN/ERROR but Vantage's own `viewport_loop: dio dropped, exiting` as the previous page closes | | | - |
+
+- Idle with the Activity page open: 0.1 queries per second (the session checks).
+- The admin fixes' dry run (the confirm text) is one extra run of the script before the dialog:
+  a few gets per fix; Remove left-behind rows reads every step, assignee and participant row
+  and gets its parent (small tables today; it would need a query table past a few thousand rows).
