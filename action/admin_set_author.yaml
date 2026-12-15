@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): correct who wrote, made or uploaded an item. The
+# author locks (table invariants on message/doc author, event/folder/todolist/card created_by,
+# upload uploaded_by; the comment and chat_line author rules) refuse this to everyone but the
+# placeholder hand-over; the desktop's full access lifts them. The new person must be in the
+# item's project. The column decides who may edit or delete the item and whose notifications its
+# activity feeds (table/notification.yaml).
+kind: script
+label: Change author
+params:
+  kind: { type: string }     # message doc upload event folder todolist todo card comment chat_line
+  id: { type: string }
+  person: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the new author and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let col = admin::author_column(args.kind);
+  if col == () { fail("Only messages, docs, files, events, folders, to-do lists, to-dos, cards, comments and chat lines have an author here"); }
+  let item = table(args.kind).get(args.id);
+  if item == () { fail("That item doesn't exist"); }
+  let to = table("person").get(args.person);
+  if to == () { fail("Pick a person"); }
+  if `${item[col]}` == `${to.id}` { fail(`${to.name} is already its ${col}`); }
+  if table("membership").where("project", item.project).where("person", to.id).count() == 0 {
+    fail(`${to.name} isn't in this item's project; add them first`);
+  }
+  let title = admin::item_title(args.kind, item);
+  let from = admin::person_name(table("person"), item[col]);
+  let what = `${args.kind} "${title}": ${col} changes from ${from} to ${to.name}. They become the one who may edit or delete it as its author, and its activity feeds their notifications. Writes: ${args.kind}.${col}, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  let change = #{};
+  change[col] = to.id;
+  table(args.kind).patch(item.id, change);
+  admin::line(table("activity"), item.project, `${col} of "${title}" changed from ${from} to ${to.name}`);
+  #{ what: what, applied: true }

@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): unlink a project from its Basecamp twin
+# (project.basecamp_id cleared). Moved rows keep their own basecamp_id, so linking the same twin
+# again later skips what was already moved.
+kind: script
+label: Unlink from Basecamp
+params:
+  project: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the unlink and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  if p.basecamp_id == () { fail(`${p.name} isn't linked to Basecamp`); }
+  let what = `${p.name} is unlinked from Basecamp project ${p.basecamp_id}: the web app's "Move from Basecamp" panels disappear. Items already moved keep their Basecamp id, so a later re-link skips them. Writes: project.basecamp_id (cleared), one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  table("project").patch(p.id, #{ basecamp_id: () });
+  admin::line(table("activity"), p.id, `unlinked from Basecamp project ${p.basecamp_id}`);
+  #{ what: what, applied: true }

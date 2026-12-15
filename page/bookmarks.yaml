@@ -1,14 +1,26 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Bookmarks
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Items people saved for later. Private to each person on the web.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "bookmarks" })' }
   - kind: binder
     name: bookmarks
     observe: bookmark
     params:
       columns:
-        title: {}
-        subject_kind: { label: Item, labels: { project: Project, todolist: To-do list, todo: To-do, message: Message, event: Event, card: Card, doc: Doc, upload: File, folder: Folder, comment: Comment, chat_line: Chat line } }
+        title: { label: Title, pin: true, width: 260 }
+        subject_kind: { label: Item, labels: { todo: To-do, message: Message, event: Event, card: Card, doc: Doc, upload: File } }
         person.name: { label: Person }
         project.name: { label: Project }
         created_at: { label: Bookmarked, render: relative }
       default_sort: { column: created_at, direction: desc }
+      filter: [person, project, subject_kind]
+      allow_add: false
+      allow_edit: false

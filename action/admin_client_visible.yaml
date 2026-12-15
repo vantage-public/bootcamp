@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): show an item to the project's clients or hide it,
+# through set_client_visible so everything that carries a copy of the flag follows: the item's
+# comments, boosts and activity lines; a folder's whole contents; a to-do list's to-dos'
+# comments, boosts and lines; showing a doc, file or folder also shows the folders above it.
+# Then one admin_fix activity line.
+kind: script
+label: Visible to clients
+params:
+  kind: { type: string }     # folder doc upload message event todolist
+  id: { type: string }
+  visible: { type: bool }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+  changed: { type: int, required: false }
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  if !["folder", "doc", "upload", "message", "event", "todolist"].contains(args.kind) {
+    fail("Only folders, docs, files, messages, events and to-do lists take this setting");
+  }
+  let item = table(args.kind).get(args.id);
+  if item == () { fail("That item doesn't exist"); }
+  let v = args.visible == true;
+  if (item.client_visible == true) == v { fail(if v { "It is already visible to clients" } else { "It is already hidden from clients" }); }
+  let title = admin::item_title(args.kind, item);
+  let follows = if args.kind == "folder" { "every sub-folder, doc and file inside it, with their comments, boosts and activity lines" }
+    else if args.kind == "todolist" { "the list's activity lines and the comments, boosts and activity lines of its to-dos (to-dos, steps and assignees follow the list's flag)" }
+    else { "its comments, their boosts and activity lines, its boosts and activity lines" };
+  let up = if v && ["folder", "doc", "upload"].contains(args.kind) { " The folders above it are shown too, so a client can open their way to it." } else { "" };
+  let what = `${args.kind} "${title}" becomes ${if v { "visible to clients" } else { "hidden from clients" }}, and so do ${follows}.${up} Writes: client_visible on those rows (set_client_visible), one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  let r = actions.set_client_visible(#{ kind: args.kind, id: `${item.id}`, visible: v });
+  admin::line(table("activity"), item.project, `"${title}" ${if v { "shown to" } else { "hidden from" }} clients`);
+  #{ what: what, applied: true, changed: r.changed }

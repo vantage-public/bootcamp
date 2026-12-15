@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): move an item to another place in the same project:
+# a to-do to another list, a card to another column (off hold, at the bottom), a doc or file to
+# another folder. Never to another project (comments, activity and assignees keep the project).
+kind: script
+label: Move within the project
+params:
+  kind: { type: string }     # todo card doc upload
+  id: { type: string }
+  to: { type: string }       # todolist, card_column or folder id
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the move and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let places = #{ todo: ["todolist", "todolist", "name"], card: ["card_column", "card_column", "name"],
+    doc: ["folder", "folder", "title"], upload: ["folder", "folder", "title"] };
+  if !(args.kind in places) { fail("Only to-dos, cards, docs and files move here"); }
+  let col = places[args.kind][0];
+  let ptable = places[args.kind][1];
+  let pname = places[args.kind][2];
+  let item = table(args.kind).get(args.id);
+  if item == () { fail("That item doesn't exist"); }
+  let to = table(ptable).get(args.to);
+  if to == () { fail("Pick where to move it"); }
+  if `${to.project}` != `${item.project}` { fail("It can only move within its own project"); }
+  if `${item[col]}` == `${to.id}` { fail("It is already there"); }
+  let from = table(ptable).get(item[col]);
+  let from_name = if from == () { "(missing)" } else { from[pname] };
+  let title = admin::item_title(args.kind, item);
+  let what = `${args.kind} "${title}" moves from ${from_name} to ${to[pname]}${if args.kind == "card" { ", off hold, at the bottom" } else if args.kind == "todo" { ", at the bottom" } else { "" }}. Writes: ${args.kind}.${col}${if args.kind == "card" || args.kind == "todo" { ", position" } else { "" }}${if args.kind == "card" { ", on_hold" } else { "" }}, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  let change = #{};
+  change[col] = to.id;
+  if args.kind == "card" || args.kind == "todo" {
+    change.position = table(args.kind).where(col, to.id).count() + 1;
+  }
+  if args.kind == "card" { change.on_hold = false; }
+  table(args.kind).patch(item.id, change);
+  admin::line(table("activity"), item.project, `"${title}" moved from ${from_name} to ${to[pname]}`);
+  #{ what: what, applied: true }

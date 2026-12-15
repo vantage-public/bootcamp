@@ -1,9 +1,61 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Cards
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project's cards (team only). Select one for its assignees, steps and comments.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "cards" })' }
   - kind: binder
     name: cards
     observe: card
     params:
-      columns: [title, card_column.name, project.name, due_on, on_hold, step_count, comment_count]
+      columns:
+        title: { label: Card, pin: true, width: 240 }
+        card_column.name: { label: Column }
+        project.name: { label: Project }
+        due_on: { label: Due, date_precision: day }
+        on_hold: { label: On hold }
+        step_count: { label: Steps }
+        comment_count: { label: Comments }
+        created_by.name: { label: Created by }
+        created_at: { label: Created, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, card_column, on_hold, created_by]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Move to another column…
+          icon: Kanban
+          action: |
+            let f = actions.admin_move_card_form(#{ project: `${row.project}`, title: `Move "${row.title}"` });
+            let a = #{ kind: "card", id: `${row.id}`, to: f.to };
+            let plan = actions.admin_move_item(a);
+            if !actions.admin_confirm(#{ title: "Move this card?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_move_item(a);
+            toast("Moved", "success");
+        - label: Change who made it…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who made "${row.title}"?` });
+            let a = #{ kind: "card", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change who made it?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Changed", "success");
+        - label: Delete with everything on it
+          icon: Trash2
+          action: |
+            let a = #{ kind: "card", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this card?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");

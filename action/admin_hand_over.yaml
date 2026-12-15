@@ -1,0 +1,48 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): hand a placeholder's history in one project to an
+# existing account, for when the real person signed up without their invite link. Runs the same
+# hand-over accept_invitation runs (lib/claim.rhai hand_over): every row of that project naming
+# the placeholder (membership, authors, assignees, participants, activity, 20 link columns) is
+# pointed at the account; duplicate memberships / assignments / participants are dropped. When
+# nothing outside the project names the placeholder it is deleted and its Basecamp id moves to
+# the account. Open invitations of the project that name the placeholder are withdrawn (their
+# links could no longer hand anything over).
+kind: script
+label: Hand over to an account
+params:
+  placeholder: { type: string }
+  person: { type: string }
+  project: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+  deleted: { type: bool, required: false }
+# atomic: the hand-over, the withdrawn invitations and the activity line land together; half a
+# hand-over would split one person's history between two rows.
+atomic: true
+body: |
+  import "admin" as admin;
+  import "claim" as c;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let ph = table("person").get(args.placeholder);
+  if ph == () { fail("That person doesn't exist"); }
+  if ph.placeholder != true { fail(`${ph.name} has signed up; only a placeholder (not signed up yet) is handed over`); }
+  let to = table("person").get(args.person);
+  if to == () { fail("Pick the account to hand over to"); }
+  if to.placeholder == true { fail(`${to.name} is a placeholder too; pick a signed-up account`); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  let pid = `${p.id}`;
+  let tables = #{};
+  for k in c::tables_needed() { tables[k] = table(k); }
+  if !c::named_in_project(tables, ph.id, pid) { fail(`${ph.name} has nothing in ${p.name}`); }
+  let invites = table("invitation").where("project", pid).where("person", ph.id).where("accepted_at", "is", null()).list();
+  let what = `Everything ${ph.name} (placeholder) has in ${p.name} becomes ${to.name}'s: membership, items they wrote or made, assignments, event places, comments, boosts and activity lines. Rows ${to.name} already has (a membership, the same assignment) are dropped instead. If nothing outside ${p.name} names ${ph.name}, the placeholder is deleted and its Basecamp id moves to ${to.name}. ${invites.len()} open invitation(s) naming ${ph.name} in this project are withdrawn. Writes: the person links of those rows (lib/claim.rhai), one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  for i in invites { table("invitation").delete(i.id); }
+  let h = c::hand_over(tables, ph, `${to.id}`, pid);
+  if h.basecamp_id != () { table("person").patch(to.id, #{ basecamp_id: h.basecamp_id }); }
+  admin::line(table("activity"), pid, `${ph.name}'s history handed over to ${to.name}`);
+  #{ what: what, applied: true, deleted: h.deleted }

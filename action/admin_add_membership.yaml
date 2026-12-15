@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): give a person a membership in a project, without an
+# invitation. Without `apply: true` it only answers what would change.
+kind: script
+label: Add to a project
+params:
+  person: { type: string }
+  project: { type: string }
+  role: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the membership and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  if !["owner", "member", "client"].contains(args.role) { fail("A role is owner, member or client"); }
+  let person = table("person").get(args.person);
+  if person == () { fail("That person doesn't exist"); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  if table("membership").where("project", p.id).where("person", person.id).count() > 0 {
+    fail(`${person.name} is already in ${p.name}; change their role instead`);
+  }
+  let ph = if person.placeholder == true { " They have no login yet (moved from Basecamp)." } else { "" };
+  let what = `${person.name} joins ${p.name} as ${args.role}, with no invitation.${ph} Writes: one membership, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  table("membership").insert(#{ project: p.id, person: person.id, role: args.role, created_at: now() });
+  admin::line(table("activity"), p.id, `${person.name} added as ${args.role}`);
+  #{ what: what, applied: true }

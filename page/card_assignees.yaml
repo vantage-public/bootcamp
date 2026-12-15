@@ -1,9 +1,23 @@
 # yaml-language-server: $schema=./page-schema-1.json
+# Not in the menu: a link table shown as a relation tab on its card. This page supplies the tab's columns.
 title: Card assignees
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Card assignees. Shown as a tab on its card; not in the menu.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "link_tables" })' }
   - kind: binder
     name: card_assignees
     observe: card_assignee
     params:
-      columns: [card.title, person.name]
+      columns:
+        person.name: { label: Person, pin: true }
+        card.title: { label: Card }
       default_sort: { column: card, direction: asc }
+      filter: [project, person, card]
+      allow_add: false

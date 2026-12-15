@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): withdraw (delete) an open invitation, with an
+# activity line. revoke_invitation does the same for the web app, without one.
+kind: script
+label: Withdraw invitation
+params:
+  invitation: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the deleted invitation and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let inv = table("invitation").get(args.invitation);
+  if inv == () { fail("That invitation doesn't exist"); }
+  if inv.accepted_at != () { fail("This invitation was already used; remove the membership instead"); }
+  let p = table("project").get(inv.project);
+  let pname = if p == () { `${inv.project}` } else { p.name };
+  let what = `The invitation for ${inv.email} (${inv.role} in ${pname}) is deleted; its link stops working. Writes: deletes the invitation, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  table("invitation").delete(inv.id);
+  admin::line(table("activity"), inv.project, `invitation for ${inv.email} withdrawn`);
+  #{ what: what, applied: true }

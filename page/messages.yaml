@@ -1,9 +1,70 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Messages
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project's message board. Visibility, author and deletes go through the right-click fixes so comments and activity follow.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "messages" })' }
   - kind: binder
     name: messages
     observe: message
     params:
-      columns: [subject, category.name, project.name, author.name, pinned, client_visible, comment_count, created_at]
+      columns:
+        subject: { label: Subject, pin: true, width: 260 }
+        category.name: { label: Category }
+        project.name: { label: Project }
+        author.name: { label: Author }
+        pinned: { label: Pinned }
+        client_visible: { label: Visible to clients }
+        comment_count: { label: Comments }
+        created_at: { label: Posted, render: relative }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, category, author, client_visible, pinned]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Show to clients
+          icon: Eye
+          when: 'row.client_visible != true'
+          action: |
+            let a = #{ kind: "message", id: `${row.id}`, visible: true };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Show this message to clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now visible to clients", "success");
+        - label: Hide from clients
+          icon: EyeOff
+          when: 'row.client_visible == true'
+          action: |
+            let a = #{ kind: "message", id: `${row.id}`, visible: false };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Hide this message from clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now hidden from clients", "success");
+        - label: Change author…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who wrote "${row.subject}"?` });
+            let a = #{ kind: "message", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change the author?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Author changed", "success");
+        - label: Delete with everything on it
+          icon: Trash2
+          action: |
+            let a = #{ kind: "message", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this message?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");

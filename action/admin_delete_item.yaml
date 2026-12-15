@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): delete an item with everything hanging on it, through
+# the same action the web app uses (delete_message, delete_event, delete_card,
+# delete_docs_item, delete_comment), then one admin_fix activity line. A plain row delete would
+# leave its comments, boosts, activity lines, bookmarks, steps and assignees behind.
+kind: script
+label: Delete with everything on it
+params:
+  kind: { type: string }     # message event card doc upload folder comment
+  id: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let goes = #{ message: "its comments (and their boosts), boosts, activity lines and everyone's bookmarks of it",
+    event: "its participants, comments (and their boosts), boosts, activity lines and everyone's bookmarks of it",
+    card: "its steps, assignees, comments (and their boosts), boosts, activity lines and everyone's bookmarks of it",
+    doc: "its comments (and their boosts), boosts, activity lines and everyone's bookmarks of it",
+    upload: "its stored bytes, comments (and their boosts), boosts, activity lines and everyone's bookmarks of it",
+    folder: "every sub-folder, doc and file inside it, with their comments, boosts, activity lines and bookmarks",
+    comment: "its boosts and its activity line" };
+  if !(args.kind in goes) { fail("Only messages, events, cards, docs, files, folders and comments are deleted here"); }
+  let item = table(args.kind).get(args.id);
+  if item == () { fail("That item doesn't exist"); }
+  if args.kind == "folder" && item.parent == () { fail("A project's Docs & Files folder can't be deleted"); }
+  let title = admin::item_title(args.kind, item);
+  let what = `${args.kind} "${title}" is deleted for good, with ${goes[args.kind]}. Writes: those deletes (the web app's own delete action), one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  let id = `${item.id}`;
+  if args.kind == "message" { actions.delete_message(#{ message: id }); }
+  else if args.kind == "event" { actions.delete_event(#{ event: id }); }
+  else if args.kind == "card" { actions.delete_card(#{ card: id }); }
+  else if args.kind == "comment" { actions.delete_comment(#{ comment: id }); }
+  else { actions.delete_docs_item(#{ kind: args.kind, id: id }); }
+  admin::line(table("activity"), item.project, `${args.kind} "${title}" deleted`);
+  #{ what: what, applied: true }

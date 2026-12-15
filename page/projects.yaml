@@ -1,12 +1,31 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Projects
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project. Select one for its members, invitations, lists, messages, events, card columns, folders, chat and activity.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "projects" })' }
   - kind: binder
     name: projects
     observe: project
     params:
-      columns: [name, description, member_count, archived, created_at]
+      columns:
+        name: { pin: true }
+        description: { width: 280 }
+        member_count: { label: Members }
+        archived: { label: Archived }
+        basecamp_id: { label: Basecamp id, tooltip: "The linked Basecamp project; empty when not linked." }
+        created_by.name: { label: Created by }
+        created_at: { label: Created, date_precision: day }
       default_sort: { column: name, direction: asc }
+      filter: [archived, created_by, basecamp_id]
+      allow_add: false
+      allow_delete: false
       toolbar:
         - label: New project
           icon: Plus

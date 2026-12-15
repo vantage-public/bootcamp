@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The "?" of every admin page opens this page in a sheet with `topic` = that page's key. The
+# texts live in docs/admin-help/<topic>.md (one file per page, our own words); add a block here
+# for a new page. Never open it without a topic.
+title: Help
+body:
+  - kind: markdown
+    text: !include ../docs/admin-help/_rules.md
+  - { kind: markdown, when: 'args.topic == "people"', text: !include ../docs/admin-help/people.md }
+  - { kind: markdown, when: 'args.topic == "memberships"', text: !include ../docs/admin-help/memberships.md }
+  - { kind: markdown, when: 'args.topic == "invitations"', text: !include ../docs/admin-help/invitations.md }
+  - { kind: markdown, when: 'args.topic == "sessions"', text: !include ../docs/admin-help/sessions.md }
+  - { kind: markdown, when: 'args.topic == "projects"', text: !include ../docs/admin-help/projects.md }
+  - { kind: markdown, when: 'args.topic == "todolists"', text: !include ../docs/admin-help/todolists.md }
+  - { kind: markdown, when: 'args.topic == "todos"', text: !include ../docs/admin-help/todos.md }
+  - { kind: markdown, when: 'args.topic == "messages"', text: !include ../docs/admin-help/messages.md }
+  - { kind: markdown, when: 'args.topic == "events"', text: !include ../docs/admin-help/events.md }
+  - { kind: markdown, when: 'args.topic == "card_columns"', text: !include ../docs/admin-help/card_columns.md }
+  - { kind: markdown, when: 'args.topic == "cards"', text: !include ../docs/admin-help/cards.md }
+  - { kind: markdown, when: 'args.topic == "folders"', text: !include ../docs/admin-help/folders.md }
+  - { kind: markdown, when: 'args.topic == "docs"', text: !include ../docs/admin-help/docs.md }
+  - { kind: markdown, when: 'args.topic == "uploads"', text: !include ../docs/admin-help/uploads.md }
+  - { kind: markdown, when: 'args.topic == "chat_lines"', text: !include ../docs/admin-help/chat_lines.md }
+  - { kind: markdown, when: 'args.topic == "activity"', text: !include ../docs/admin-help/activity.md }
+  - { kind: markdown, when: 'args.topic == "comments"', text: !include ../docs/admin-help/comments.md }
+  - { kind: markdown, when: 'args.topic == "boosts"', text: !include ../docs/admin-help/boosts.md }
+  - { kind: markdown, when: 'args.topic == "bookmarks"', text: !include ../docs/admin-help/bookmarks.md }
+  - { kind: markdown, when: 'args.topic == "stars"', text: !include ../docs/admin-help/stars.md }
+  - { kind: markdown, when: 'args.topic == "linked_projects"', text: !include ../docs/admin-help/linked_projects.md }
+  - { kind: markdown, when: 'args.topic == "basecamp_projects"', text: !include ../docs/admin-help/basecamp_projects.md }
+  - { kind: markdown, when: 'args.topic == "message_categories"', text: !include ../docs/admin-help/message_categories.md }
+  - { kind: markdown, when: 'args.topic == "link_tables"', text: !include ../docs/admin-help/link_tables.md }

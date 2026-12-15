@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): delete rows left behind by a deleted parent: to-do
+# steps and assignments whose to-do is gone, card steps and assignments whose card is gone, event
+# participants whose event is gone. The web app can't remove them: the todo_step and
+# todo_assignee hooks refuse every signed-in person once the to-do can't be read (decisions log,
+# 2026-12-15 round 2). One admin_fix line per project that had any.
+kind: script
+label: Remove left-behind rows
+params:
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+  removed: { type: int }
+# atomic: every orphan goes, with the lines that report it, or none does.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  // [child table, parent column, parent table]
+  let kinds = [["todo_step", "todo", "todo"], ["todo_assignee", "todo", "todo"], ["card_step", "card", "card"],
+    ["card_assignee", "card", "card"], ["event_participant", "event", "event"]];
+  let found = [];
+  let parts = [];
+  for k in kinds {
+    let n = 0;
+    for r in table(k[0]).list() {
+      if r[k[1]] == () || table(k[2]).get(r[k[1]]) == () { found.push([k[0], r.id, r.project]); n += 1; }
+    }
+    if n > 0 { parts.push(`${n} ${k[0]}`); }
+  }
+  if found.len() == 0 { fail("Nothing is left behind: every step, assignment and participant has its parent"); }
+  let what = `Deletes ${found.len()} row(s) whose to-do, card or event no longer exists: ${parts.reduce(|a, b| if a == "" { b } else { a + ", " + b }, "")}. Writes: those deletes, one admin_fix activity line per project they belong to.`;
+  if args.apply != true { return #{ what: what, applied: false, removed: 0 }; }
+  let per = #{};
+  for f in found {
+    table(f[0]).delete(f[1]);
+    if f[2] != () {
+      let key = `${f[2]}`;
+      per[key] = if key in per { per[key] + 1 } else { 1 };
+    }
+  }
+  for key in per.keys() {
+    if table("project").get(key) != () { admin::line(table("activity"), key, `${per[key]} left-behind step/assignment/participant row(s) removed`); }
+  }
+  #{ what: what, applied: true, removed: found.len() }

@@ -1,9 +1,25 @@
 # yaml-language-server: $schema=./page-schema-1.json
+# Not in the menu: a link table shown as a relation tab on its event. This page supplies the tab's columns.
 title: Event participants
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Event participants. Shown as a tab on its event; not in the menu.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "link_tables" })' }
   - kind: binder
     name: event_participants
     observe: event_participant
     params:
-      columns: [event.title, person.name]
+      columns:
+        person.name: { label: Person, pin: true }
+        event.title: { label: Event }
+        project.name: { label: Project }
+        event_starts_at: { label: Starts }
       default_sort: { column: event, direction: asc }
+      filter: [project, person, event]
+      allow_add: false

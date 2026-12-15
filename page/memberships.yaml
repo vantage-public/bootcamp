@@ -1,14 +1,47 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Memberships
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Who is in which project. The role decides what each person sees (owner and member: the team; client: only what is visible to clients).", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "memberships" })' }
   - kind: binder
     name: memberships
     observe: membership
     params:
       columns:
-        project.name: { label: Project }
+        project.name: { label: Project, pin: true }
         person.name: { label: Person }
-        person.email: { label: Email }
-        role: { labels: { owner: Owner, member: Member, client: Client }, color: { magenta: [owner], blue: [member], cyan: [client] } }
-        created_at: { label: Joined }
+        person.email: { label: Email, width: 220 }
+        role: { label: Role, labels: { owner: Owner, member: Member, client: Client }, color: { magenta: [owner], blue: [member], cyan: [client] } }
+        created_at: { label: Joined, render: relative }
       default_sort: { column: created_at, direction: desc }
+      filter: [project, person, role]
+      allow_add: false
+      allow_edit: false
+      allow_delete: false
+      row_actions:
+        - label: Change role…
+          icon: Shield
+          action: |
+            let f = actions.admin_role_form(row);
+            let a = #{ membership: `${row.id}`, role: f.role };
+            let plan = actions.admin_set_role(a);
+            if !actions.admin_confirm(#{ title: "Change this role?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_role(a);
+            toast("Role changed", "success");
+        - label: Remove from project
+          icon: UserMinus
+          action: |
+            let a = #{ membership: `${row.id}` };
+            let plan = actions.admin_remove_membership(a);
+            if !actions.admin_confirm(#{ title: "Remove from the project?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_remove_membership(a);
+            toast("Removed from the project", "success");

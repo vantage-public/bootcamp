@@ -1,14 +1,28 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Card columns
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "The columns of every project's card table (team only). Each project needs one Triage, Not now and Done column.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "card_columns" })' }
   - kind: binder
     name: card_columns
     observe: card_column
     params:
       columns:
-        name: {}
+        name: { label: Column, pin: true }
         project.name: { label: Project }
-        kind: { labels: { triage: Triage, column: Column, not_now: Not now, done: Done }, color: { warning: [triage], muted: [not_now], success: [done] } }
-        position: {}
+        kind: { label: Kind, labels: { triage: Triage, column: Column, not_now: Not now, done: Done }, color: { warning: [triage], muted: [not_now], success: [done] } }
+        position: { label: Position, width: 80 }
         card_count: { label: Cards }
+        color: { label: Colour }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: position, direction: asc }
+      filter: [project, kind]
+      allow_add: false
+      allow_delete: false

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# The admin's own guide: how the desktop relates to the rules, and every admin fix.
+title: How this admin works
+body:
+  - kind: markdown
+    width: 900
+    text: !include ../docs/admin-help/overview.md

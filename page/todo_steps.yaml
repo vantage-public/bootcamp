@@ -1,9 +1,28 @@
 # yaml-language-server: $schema=./page-schema-1.json
+# Not in the menu: a link table shown as a relation tab on its to-do. This page supplies the tab's columns.
 title: To-do steps
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "To-do steps. Shown as a tab on its to-do; not in the menu.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "link_tables" })' }
   - kind: binder
     name: todo_steps
     observe: todo_step
     params:
-      columns: [title, todo.title, assignee.name, due_on, done]
+      columns:
+        title: { label: Step, pin: true }
+        todo.title: { label: To-do }
+        project.name: { label: Project }
+        assignee.name: { label: Assignee }
+        due_on: { label: Due, date_precision: day }
+        done: { label: Done }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: position, direction: asc }
+      filter: [project, todo, assignee, done]
+      allow_add: false

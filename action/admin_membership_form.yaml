@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix on the People page: pick a project and a role (then admin_add_membership).
+kind: form
+dialog:
+  title: "Add to a project"
+  description: "A membership is made directly, with no invitation and no email."
+  confirm_label: Next
+  size: sm
+form:
+  fields:
+    - { name: project, label: Project, widget: dropdown, references: project }
+    - { name: role, type: string, label: Role, choices: [owner, member, client], default: member }

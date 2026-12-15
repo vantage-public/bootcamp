@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=./page-schema-1.json
+# Projects linked to a Basecamp twin (project.basecamp_id set). Observes a narrowed script, so the
+# Projects page keeps supplying the column hints of project relation tabs.
+title: Linked projects
+body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Projects linked to a Basecamp project. Moved rows keep their Basecamp id; a move is safe to run again.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "linked_projects" })' }
+  - kind: binder
+    name: linked_projects
+    observe:
+      script: 'scenery("project").where("basecamp_id", ">", 0)'
+    params:
+      columns:
+        name: { pin: true }
+        basecamp_id: { label: Basecamp id, tooltip: "The linked Basecamp project (see Basecamp projects)." }
+        member_count: { label: Members }
+        archived: { label: Archived }
+        created_by.name: { label: Created by }
+        created_at: { label: Created, date_precision: day }
+      default_sort: { column: name, direction: asc }
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Finish a move…
+          icon: RefreshCw
+          action: |
+            let f = actions.admin_finish_move_form();
+            let a = #{ project: `${row.id}`, tool: f.tool, id: f.id };
+            let plan = actions.admin_finish_move(a);
+            if !actions.admin_confirm(#{ title: "Run the move again?", what: plan.what }) { return; }
+            a.apply = true;
+            let r = actions.admin_finish_move(a);
+            toast(`Move run: copied ${r.moved}, trashed ${r.trashed}`, "success");
+        - label: Unlink from Basecamp
+          icon: Unlink
+          action: |
+            let a = #{ project: `${row.id}` };
+            let plan = actions.admin_unlink_basecamp(a);
+            if !actions.admin_confirm(#{ title: `Unlink ${row.name}?`, what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_unlink_basecamp(a);
+            toast("Unlinked", "success");

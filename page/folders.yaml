@@ -1,9 +1,69 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Folders
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Docs & Files folders. Each project has one root folder; a folder's visibility passes to everything inside it.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "folders" })' }
   - kind: binder
     name: folders
     observe: folder
     params:
-      columns: [title, parent.title, project.name, doc_count, upload_count, client_visible]
+      columns:
+        title: { label: Folder, pin: true }
+        parent.title: { label: Inside }
+        project.name: { label: Project }
+        doc_count: { label: Docs }
+        upload_count: { label: Files }
+        client_visible: { label: Visible to clients }
+        created_by.name: { label: Created by }
+        basecamp_id: { label: Basecamp id }
       default_sort: { column: title, direction: asc }
+      filter: [project, parent, client_visible, created_by]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Show to clients
+          icon: Eye
+          when: 'row.client_visible != true'
+          action: |
+            let a = #{ kind: "folder", id: `${row.id}`, visible: true };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Show this folder to clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now visible to clients", "success");
+        - label: Hide from clients
+          icon: EyeOff
+          when: 'row.client_visible == true'
+          action: |
+            let a = #{ kind: "folder", id: `${row.id}`, visible: false };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Hide this folder from clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now hidden from clients", "success");
+        - label: Change who made it…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who made "${row.title}"?` });
+            let a = #{ kind: "folder", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change who made it?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Changed", "success");
+        - label: Delete with everything inside
+          icon: Trash2
+          action: |
+            let a = #{ kind: "folder", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this folder and what is inside?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");

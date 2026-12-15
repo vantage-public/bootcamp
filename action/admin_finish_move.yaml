@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): run an unfinished move from Basecamp again
+# (move_from_basecamp, which is safe to repeat: a copied item is not copied twice; missing file
+# bytes are downloaded, then the Basecamp item goes to Basecamp's trash). Calls Basecamp.
+kind: script
+label: Finish a move from Basecamp
+params:
+  project: { type: string }
+  tool: { type: string }     # todolist todo message event card doc upload folder chat_line
+  id: { type: int }          # the Basecamp id of the item
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+  moved: { type: bool, required: false }
+  trashed: { type: bool, required: false }
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  if p.basecamp_id == () { fail(`${p.name} isn't linked to Basecamp`); }
+  let tools = ["todolist", "todo", "message", "event", "card", "doc", "upload", "folder", "chat_line"];
+  if !tools.contains(args.tool) { fail("Pick what kind of item it is"); }
+  let have = table(args.tool).where("project", p.id).where("basecamp_id", args.id).first();
+  let state_now = if have == () { "not copied yet: it is copied now" } else { "already copied: only missing file bytes and Basecamp's trash are done" };
+  let what = `Runs the move of ${args.tool} ${args.id} from Basecamp project ${p.basecamp_id} into ${p.name} again (${state_now}). Calls Basecamp. Writes: what move_from_basecamp writes (copied rows, its own "moved" activity line when it copies), one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  let r = actions.move_from_basecamp(#{ project: `${p.id}`, tool: args.tool, id: args.id });
+  admin::line(table("activity"), p.id, `move of Basecamp ${args.tool} ${args.id} run again (copied: ${r.moved}, trashed: ${r.trashed})`);
+  #{ what: what, applied: true, moved: r.moved, trashed: r.trashed }

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix on the Linked projects page: which Basecamp item's move to run again (then
+# admin_finish_move). The Basecamp id is on the copied row (basecamp_id) or in Basecamp's URL.
+kind: form
+dialog:
+  title: "Finish a move from Basecamp"
+  description: "Copies the item if it isn't here yet, downloads missing file bytes, then puts it in Basecamp's trash. Calls Basecamp."
+  confirm_label: Next
+  size: sm
+form:
+  fields:
+    - { name: tool, type: string, label: Kind of item, choices: [todolist, todo, message, event, card, doc, upload, folder, chat_line] }
+    - { name: id, type: int, label: Basecamp id }

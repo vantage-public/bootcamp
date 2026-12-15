@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Admin fix (desktop only, not in the API): take a person out of a project. Their items,
+# comments and assignments stay and keep their name. Refuses the project's only owner.
+kind: script
+label: Remove from project
+params:
+  membership: { type: string }
+  apply: { type: bool, required: false }
+returns:
+  what: { type: string }
+  applied: { type: bool }
+# atomic: the removed membership and its activity line land together.
+atomic: true
+body: |
+  import "admin" as admin;
+  let no = admin::desktop_refusal(session);
+  if no != () { fail(no); }
+  let m = table("membership").get(args.membership);
+  if m == () { fail("That membership doesn't exist"); }
+  if m.role == "owner" && table("membership").where("project", m.project).where("role", "owner").count() <= 1 {
+    fail("This is the project's only owner; make someone else owner first");
+  }
+  let who = admin::person_name(table("person"), m.person);
+  let p = table("project").get(m.project);
+  let pname = if p == () { `${m.project}` } else { p.name };
+  let what = `${who} (${m.role}) loses access to ${pname}. What they wrote, their assignments and their stars stay. Writes: deletes the membership, one admin_fix activity line.`;
+  if args.apply != true { return #{ what: what, applied: false }; }
+  table("membership").delete(m.id);
+  admin::line(table("activity"), m.project, `${who} (${m.role}) removed from the project`);
+  #{ what: what, applied: true }

@@ -1,9 +1,70 @@
 # yaml-language-server: $schema=./page-schema-1.json
 title: Events
 body:
+  - kind: row
+    children:
+      - kind: label
+        params: { text: "Every project's calendar. Times are stored in UTC and shown in this computer's time zone.", style: muted }
+      - kind: column
+        grow: false
+        children:
+          - kind: button
+            params: { label: Help, icon: CircleQuestionMark, size: sm, action: 'open_in("sheet", "help", #{ topic: "events" })' }
   - kind: binder
     name: events
     observe: event
     params:
-      columns: [title, project.name, starts_at, ends_at, all_day, client_visible]
-      default_sort: { column: starts_at, direction: asc }
+      columns:
+        title: { label: Event, pin: true, width: 240 }
+        project.name: { label: Project }
+        starts_at: { label: Starts, time_precision: minutes }
+        ends_at: { label: Ends, time_precision: minutes }
+        all_day: { label: All day }
+        client_visible: { label: Visible to clients }
+        created_by.name: { label: Created by }
+        comment_count: { label: Comments }
+        basecamp_id: { label: Basecamp id }
+      default_sort: { column: starts_at, direction: desc }
+      filter: [project, created_by, client_visible, ">=starts_at", "<=starts_at"]
+      allow_add: false
+      allow_delete: false
+      row_actions:
+        - label: Show to clients
+          icon: Eye
+          when: 'row.client_visible != true'
+          action: |
+            let a = #{ kind: "event", id: `${row.id}`, visible: true };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Show this event to clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now visible to clients", "success");
+        - label: Hide from clients
+          icon: EyeOff
+          when: 'row.client_visible == true'
+          action: |
+            let a = #{ kind: "event", id: `${row.id}`, visible: false };
+            let plan = actions.admin_client_visible(a);
+            if !actions.admin_confirm(#{ title: "Hide this event from clients?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_client_visible(a);
+            toast("Now hidden from clients", "success");
+        - label: Change who added it…
+          icon: SquarePen
+          action: |
+            let f = actions.admin_person_form(#{ project: `${row.project}`, title: `Who added "${row.title}"?` });
+            let a = #{ kind: "event", id: `${row.id}`, person: f.person };
+            let plan = actions.admin_set_author(a);
+            if !actions.admin_confirm(#{ title: "Change who added it?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_set_author(a);
+            toast("Changed", "success");
+        - label: Delete with everything on it
+          icon: Trash2
+          action: |
+            let a = #{ kind: "event", id: `${row.id}` };
+            let plan = actions.admin_delete_item(a);
+            if !actions.admin_confirm(#{ title: "Delete this event?", what: plan.what }) { return; }
+            a.apply = true;
+            actions.admin_delete_item(a);
+            toast("Deleted", "success");
