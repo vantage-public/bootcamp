@@ -1,0 +1,514 @@
+# "Move from Basecamp" (chunk 10): the copy logic of move_from_basecamp, one scenario per tool.
+# Basecamp is stubbed: bc_fetch answers with the item as scripts/bc_cmd.py prints it, bc_trash
+# and bc_download with what they return live. Run as the desktop: the row rules are SurrealDB
+# subqueries, which scenario tests can't run.
+fixtures: demo
+vars:
+  bakery: { record: project, id: "project:bakery" }
+  ada: { record: person, id: "person:ada" }
+  bakery_members: { vista: membership, where: { project: "project:bakery" } }
+  moved_lines: { vista: activity, where: { project: "project:bakery", verb: "moved" } }
+
+scenarios:
+  move-a-todo:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    stub:
+      bc_trash: { status: trashed }
+      bc_fetch:
+        people:
+          - { id: 53700057, name: "Annie Bryan", email: null, kind: DummyUser, client: false }
+          - { id: 53700058, name: "Cheryl Walters", email: null, kind: DummyUser, client: false }
+          - { id: 53700054, name: "Ada M", email: "Ada@Bootcamp.test", kind: User, client: false }
+          - { id: 53700070, name: "Pat Client", email: "Pat@Client.test", kind: User, client: true }
+        data:
+          id: 10603036252
+          title: "Record"
+          notes: "<div>Record the <b>episode</b><script>x()</script></div>"
+          created_at: "2026-12-11T16:24:00.000Z"
+          creator: { id: 53700057, name: "Annie Bryan" }
+          visible_to_clients: false
+          due_on: "2026-12-15"
+          position: 0
+          completed: true
+          completed_at: "2026-12-12T11:42:00.000Z"
+          completed_by: { id: 53700058, name: "Cheryl Walters" }
+          assignees: [{ id: 53700058, name: "Cheryl Walters" }]
+          steps:
+            - { id: 10603036215, title: "Clean up noise", position: 1, completed: true, due_on: null, assignees: [{ id: 53700058 }] }
+            - { id: 10603036219, title: "Trim pauses", position: 2, completed: false, due_on: "2026-12-15", assignees: [] }
+          comments:
+            - id: 10603036230
+              created_at: "2026-12-11T17:55:00.000Z"
+              creator: { id: 53700054, name: "Ada M" }
+              content: "Sounds great"
+              boosts: [{ id: 695128592, content: "👏", created_at: "2026-12-11T18:00:00.000Z", booster: { id: 53700057 } }]
+          boosts:
+            - { id: 695128593, content: "nice", created_at: "2026-12-12T09:00:00.000Z", booster: { id: 53700058 } }
+            - { id: 695128594, content: "👍", created_at: "2026-12-12T09:05:00.000Z", booster: { id: 53700070 } }
+          list: { id: 10603036209, title: "Listener questions", description: "This week", position: 2,
+                  visible_to_clients: false, creator: { id: 53700057 }, created_at: "2026-12-10T09:00:00.000Z" }
+    steps:
+      - step: A done to-do with steps, assignees, a comment and boosts moves into a new list
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todo, id: 10603036252 } }
+        assert:
+          - result.moved == true
+          - result.trashed == true
+          - table("todo").where("basecamp_id", 10603036252).count() == 1
+          - table("todo").where("basecamp_id", 10603036252).first().completed == true
+          - table("todo").where("basecamp_id", 10603036252).first().created_at == "2026-12-11T16:24:00.000000Z"
+          - '!table("todo").where("basecamp_id", 10603036252).first().notes.contains("script")'
+          - table("todolist").where("basecamp_id", 10603036209).count() == 1
+          - table("todo_step").where("basecamp_id", 10603036219).count() == 1
+          - table("todo_step").where("basecamp_id", 10603036215).first().done == true
+          - table("todo_assignee").count() == 1
+          - table("comment").where("basecamp_id", 10603036230).first().author == "person:ada"
+          - table("boost").where("basecamp_id", 695128592).count() == 1
+          - table("boost").where("basecamp_id", 695128593).count() == 1
+          - table("person").where("basecamp_id", 53700057).first().name == "Annie Bryan"
+          - table("person").where("basecamp_id", 53700057).first().email == "basecamp-53700057@placeholder.invalid"
+          - table("person").where("basecamp_id", 53700057).first().placeholder == true
+          - table("person").where("basecamp_id", 53700057).first().kind == "member"
+          - ada.basecamp_id == 53700054
+          - ada.placeholder != true
+          - table("person").count() == 6
+          # team people get no membership; the client gets a client membership and an invitation
+          - bakery_members.count() == 4
+          - table("person").where("basecamp_id", 53700070).first().kind == "client"
+          - table("person").where("basecamp_id", 53700070).first().email == "pat@client.test"
+          - bakery_members.where("role", "client").count() == 2
+          - table("invitation").where("email", "pat@client.test").where("role", "client").count() == 1
+          # the invitation names the placeholder: only its token hands the rows over
+          - table("invitation").where("email", "pat@client.test").first().person == table("person").where("basecamp_id", 53700070).first().id
+          - table("invitation").where("email", "basecamp-53700057@placeholder.invalid").count() == 0
+          - moved_lines.count() == 1
+          - moved_lines.first().subject_kind == "todo"
+        what_if: [move-again, trash-fails, client-moves, not-linked, email-of-a-stranger, client-without-email]
+      - step: A second to-do of the same list joins that list and reuses the people
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700057, name: "Annie Bryan", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036213
+              title: "Edit"
+              created_at: "2026-12-11T16:20:00.000Z"
+              creator: { id: 53700057 }
+              completed: false
+              assignees: []
+              steps: []
+              comments: []
+              boosts: []
+              list: { id: 10603036209, title: "Listener questions" }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todo, id: 10603036213 } }
+        assert:
+          - table("todolist").where("basecamp_id", 10603036209).count() == 1
+          - table("todo").where("todolist", table("todolist").where("basecamp_id", 10603036209).first().id).count() == 2
+          - table("person").count() == 6
+          - table("todo").where("basecamp_id", 10603036213).first().completed_by == ()
+          - table("todo").where("basecamp_id", 10603036213).first().completed_at == ()
+      - step: An open to-do stays open with nobody as its completer, whatever else Basecamp sends
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700057, name: "Annie Bryan", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036232
+              title: "Upload"
+              created_at: "2026-12-11T16:21:00.000Z"
+              creator: { id: 53700057 }
+              completed: false
+              completed_at: "2026-12-12T08:00:00.000Z"
+              completed_by: { id: 53700057, name: "Annie Bryan" }
+              assignees: []
+              steps: []
+              comments: []
+              boosts: []
+              list: { id: 10603036209, title: "Listener questions" }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todo, id: 10603036232 } }
+        assert:
+          - table("todo").where("basecamp_id", 10603036232).first().completed == false
+          - table("todo").where("basecamp_id", 10603036232).first().completed_by == ()
+          - table("todo").where("basecamp_id", 10603036232).first().completed_at == ()
+          # the done to-do of the first step keeps Basecamp's completer and time
+          - table("todo").where("basecamp_id", 10603036252).first().completed_by == table("person").where("basecamp_id", 53700058).first().id
+          - table("todo").where("basecamp_id", 10603036252).first().completed_at == "2026-12-12T11:42:00.000000Z"
+      - step: A to-do a bot added moves without making the bot a person, its name kept in the activity line
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: []
+            data:
+              id: 10603036299
+              title: "Fix the RSS feed"
+              created_at: "2026-12-11T16:30:00.000Z"
+              creator: { id: 53700055, name: "GitHub", kind: Integration }
+              completed: false
+              assignees: [{ id: 53700055, name: "GitHub", kind: Integration }]
+              steps: []
+              comments: []
+              boosts: []
+              list: { id: 10603036209, title: "Listener questions" }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todo, id: 10603036299 } }
+        assert:
+          - table("todo").where("basecamp_id", 10603036299).count() == 1
+          # credited to the mover: the desktop here, so nobody
+          - table("todo").where("basecamp_id", 10603036299).first().created_by == ()
+          - table("person").where("basecamp_id", 53700055).count() == 0
+          - table("person").count() == 6
+          - moved_lines.where("summary", "Moved Fix the RSS feed from Basecamp (added there by GitHub)").count() == 1
+      - step: The client opens their invite link, signs up and takes over the placeholder
+        as: { app: bootcamp }
+        before: |
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-invite-link-0001" });
+        # The session table's expires_at is a database default (time::now() + 30d).
+        db: |
+          db.ensures("session", |s, id| {
+            if s != () && s.expires_at == () { set("session", id, #{ expires_at: "2027-01-13T10:00:00Z" }); }
+          });
+        do: { action: sign_up, args: { name: "Pat Lind", email: "pat@client.test", password: "long-enough-1", invite_token: "pat-invite-link-0001" } }
+        what_if: [sign-up-without-the-link, sign-up-with-a-used-link]
+        assert:
+          # (In a test the identity table `account` is a store of its own, so the new account is
+          # checked through what links to it; live, person and account are the same rows.)
+          - result.kind == "client"
+          - table("person").where("basecamp_id", 53700070).count() == 0
+          - table("person").count() == 5
+          - bakery_members.where("role", "client").count() == 2
+          - bakery_members.where("person", result.person.sub_string(7)).count() == 1
+          - table("boost").where("basecamp_id", 695128594).first().author == result.person.sub_string(7)
+          - table("invitation").where("email", "pat@client.test").first().accepted_at != ()
+
+  sign-up-without-the-link:
+    steps:
+      # Live, the email stays the placeholder's (UNIQUE), so this sign-up is refused with "That
+      # email can't be used"; in a test the identity table is a store of its own, so it goes
+      # through, and shows that the typed email alone hands nothing over.
+      - step: Signing up with the client's email but no invite link claims nothing
+        do: { action: sign_up, args: { name: "Mallory", email: "pat@client.test", password: "long-enough-1" } }
+        assert:
+          - result.kind == "member"
+          - result.projects == 0
+          - table("person").where("basecamp_id", 53700070).first().placeholder == true
+          - table("invitation").where("email", "pat@client.test").first().accepted_at == ()
+          - bakery_members.where("person", result.person.sub_string(7)).count() == 0
+
+  sign-up-with-a-used-link:
+    steps:
+      - step: An invite link that was already used signs nobody up
+        before: |
+          let i = table("invitation").where("email", "pat@client.test").first();
+          set("invitation", i.id, #{ token: "pat-invite-link-0001", accepted_at: "2026-12-14T09:00:00Z" });
+        fails: "doesn't work any more"
+
+  email-of-a-stranger:
+    steps:
+      - step: A Basecamp person whose email belongs to someone outside the project becomes a placeholder
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+          table("person").insert(#{ id: "person:dora", name: "Dora Vale", email: "pat@client.test", kind: "member" });
+        assert:
+          - table("person").get("person:dora").basecamp_id == ()
+          - table("person").where("basecamp_id", 53700070).first().placeholder == true
+          - table("person").where("basecamp_id", 53700070).first().email == "basecamp-53700070@placeholder.invalid"
+          - bakery_members.where("person", "person:dora").count() == 0
+          # a synthetic address gets no invitation
+          - table("invitation").where("role", "client").count() == 0
+
+  client-without-email:
+    steps:
+      - step: A Basecamp client without an email gets a membership but no invitation
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700071, name: "Quinn Client", email: null, kind: User, client: true }]
+            data:
+              id: 10603036252
+              title: "Record"
+              creator: { id: 53700071 }
+              completed: false
+              assignees: []
+              steps: []
+              comments: []
+              boosts: []
+              list: { id: 10603036209, title: "Listener questions" }
+        assert:
+          - table("person").where("basecamp_id", 53700071).first().email == "basecamp-53700071@placeholder.invalid"
+          - bakery_members.where("role", "client").count() == 2
+          - table("invitation").count() == 0
+
+  move-again:
+    steps:
+      - step: Running the move again for a copied item only retries the trash
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+          set("todo", "todo:already", #{ project: "project:bakery", todolist: "todolist:launch", title: "Record", basecamp_id: 10603036252 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch: { fails: "must not be read again" }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todo, id: 10603036252 } }
+        assert:
+          - result.moved == false
+          - result.trashed == true
+          - table("todo").where("basecamp_id", 10603036252).count() == 1
+          - moved_lines.count() == 0
+
+  trash-fails:
+    steps:
+      - step: When Basecamp refuses the trash the copy stays and the answer says so
+        stub:
+          bc_trash: { fails: "Basecamp answered HTTP 503" }
+        assert:
+          - result.moved == true
+          - result.trashed == false
+          - result.warning.contains("didn't trash")
+          - table("todo").where("basecamp_id", 10603036252).count() == 1
+
+  client-moves:
+    skip: "Clients are refused by the body's membership check (role client); proven live, since scenario tests can't run this project's SurrealDB row rules under a client session"
+
+  not-linked:
+    steps:
+      - step: A project without a Basecamp twin can't move anything
+        before: |
+          set(bakery, #{ basecamp_id: () });
+        fails: "Link this project"
+
+  move-a-list:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: A whole to-do list moves with its open and done to-dos
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700061, name: "Josh Fiske", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036256
+              title: "Newsletter updates"
+              description: "<p>All about the newsletter</p>"
+              position: 3
+              visible_to_clients: true
+              creator: { id: 53700061 }
+              created_at: "2026-12-10T09:00:00.000Z"
+              todos:
+                - { id: 10603036257, title: "Signup page", completed: false, position: 1, creator: { id: 53700061 }, created_at: "2026-12-10T09:01:00.000Z", assignees: [{ id: 53700061 }], steps: [], comments: [], boosts: [] }
+                - { id: 10603036259, title: "Inspiration section", completed: true, completed_at: "2026-12-12T09:00:00.000Z", completed_by: { id: 53700061 }, creator: { id: 53700061 }, created_at: "2026-12-10T09:02:00.000Z", assignees: [], steps: [], comments: [], boosts: [] }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: todolist, id: 10603036256 } }
+        assert:
+          - result.trashed == true
+          - table("todolist").where("basecamp_id", 10603036256).first().client_visible == true
+          - table("todolist").where("basecamp_id", 10603036256).first().name == "Newsletter updates"
+          - table("todo").where("basecamp_id", 10603036257).count() == 1
+          - table("todo").where("basecamp_id", 10603036259).first().completed == true
+          - moved_lines.first().subject_kind == "todolist"
+          - moved_lines.first().client_visible == true
+
+  move-a-message:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: A message moves with its category, comments and boosts
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700056, name: "Victor Cooper", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036107
+              subject: "Project Kickoff"
+              body: "Hey all! @Annie Bryan will produce."
+              category: { id: 117858600, name: "Announcement", icon: "📢" }
+              creator: { id: 53700056 }
+              created_at: "2026-12-01T09:00:00.000Z"
+              visible_to_clients: false
+              comments:
+                - { id: 10603036110, creator: { id: 53700056 }, created_at: "2026-12-01T10:00:00.000Z", content: "Welcome", boosts: [] }
+              boosts:
+                - { id: 695128700, content: "🎉", created_at: "2026-12-01T11:00:00.000Z", booster: { id: 53700056 } }
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: message, id: 10603036107 } }
+        assert:
+          - table("message").where("basecamp_id", 10603036107).first().subject == "Project Kickoff"
+          - table("message").where("basecamp_id", 10603036107).first().created_at == "2026-12-01T09:00:00.000000Z"
+          - table("message_category").where("basecamp_id", 117858600).first().emoji == "📢"
+          - table("comment").where("basecamp_id", 10603036110).count() == 1
+          - table("boost").where("basecamp_id", 695128700).count() == 1
+          - moved_lines.first().subject_kind == "message"
+
+  move-an-event:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: An all-day event moves with its participants
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people:
+              - { id: 53700057, name: "Annie Bryan", email: null, kind: DummyUser, client: false }
+              - { id: 53700058, name: "Cheryl Walters", email: null, kind: DummyUser, client: false }
+            data:
+              id: 10603036274
+              title: "Featured Logo update"
+              notes: "New logo"
+              starts_at: "2027-02-01"
+              ends_at: "2027-02-01"
+              all_day: true
+              participants: [{ id: 53700057 }, { id: 53700058 }]
+              creator: { id: 53700057 }
+              created_at: "2026-12-01T09:00:00.000Z"
+              comments: []
+              boosts: []
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: event, id: 10603036274 } }
+        assert:
+          - table("event").where("basecamp_id", 10603036274).first().all_day == true
+          - table("event").where("basecamp_id", 10603036274).first().starts_at == "2027-02-01T00:00:00.000000Z"
+          - table("event_participant").count() == 2
+
+  move-a-card:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: An on-hold card moves into its column, made from Basecamp's, with steps and an assignee
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700063, name: "Steve Marsh", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036012
+              title: "Calendar Tetris"
+              notes: "Plan it"
+              on_hold: true
+              completed: false
+              position: 1
+              creator: { id: 53700063 }
+              created_at: "2026-12-01T09:00:00.000Z"
+              column: { id: 10603035946, title: "Scheduled", color: "purple", position: 1, kind: column }
+              assignees: [{ id: 53700063 }]
+              steps: [{ id: 10603036020, title: "Draft contract", position: 1, completed: false, assignees: [] }]
+              comments: []
+              boosts: []
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: card, id: 10603036012 } }
+        assert:
+          - table("card").where("basecamp_id", 10603036012).first().on_hold == true
+          - table("card_column").where("basecamp_id", 10603035946).first().name == "Scheduled"
+          - table("card_column").where("basecamp_id", 10603035946).first().color == "#8064a2"
+          - table("card_step").where("basecamp_id", 10603036020).count() == 1
+          - table("card_assignee").count() == 1
+      - step: A done card lands in the project's own Done column
+        before: |
+          set("card_column", "card_column:done", #{ project: "project:bakery", name: "Done", kind: "done", position: 9 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: []
+            data:
+              id: 10603036078
+              title: "Make tiny decisions"
+              completed: true
+              on_hold: false
+              column: { id: 10603035999, title: "Done", color: null, position: 9, kind: done }
+              assignees: []
+              steps: []
+              comments: []
+              boosts: []
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: card, id: 10603036078 } }
+        assert:
+          - table("card").where("basecamp_id", 10603036078).first().card_column == "card_column:done"
+          - table("card_column").get("card_column:done").basecamp_id == 10603035999
+
+  move-files:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    stub:
+      bc_trash: { status: trashed }
+      bc_fetch:
+        people: []
+        data:
+          id: 10603074720
+          title: "Interview notes"
+          body: "<p>Notes</p>"
+          position: 1
+          folders: [{ id: 10603074716, title: "Research", position: 1 }]
+          comments: []
+          boosts: []
+    steps:
+      - step: A doc in a sub-folder moves and its folder path is made
+        before: |
+          set(bakery, #{ basecamp_id: 49894017 });
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: doc, id: 10603074720 } }
+        assert:
+          - table("folder").where("basecamp_id", 10603074716).first().title == "Research"
+          - table("folder").where("project", "project:bakery").count() == 2
+          - table("doc").where("basecamp_id", 10603074720).first().folder == table("folder").where("basecamp_id", 10603074716).first().id
+      - step: An upload moves with its bytes into the root folder
+        stub:
+          bc_trash: { status: trashed }
+          bc_download: { bytes: 7535 }
+          bc_fetch:
+            people: []
+            data:
+              id: 10603036292
+              filename: "rework-cover3.avif"
+              content_type: "image/avif"
+              byte_size: 7535
+              download_url: "https://3.basecampapi.com/6335907/buckets/49893941/uploads/10603036292/download/rework-cover3.avif"
+              folders: []
+              comments: []
+              boosts: []
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: upload, id: 10603036292 } }
+        assert:
+          - result.files == 1
+          - result.trashed == true
+          - table("upload").where("basecamp_id", 10603036292).first().size == 7535
+          - table("upload").where("basecamp_id", 10603036292).first().folder == table("folder").where("project", "project:bakery").where("parent", "is", null()).first().id
+        what_if: [download-fails]
+
+  download-fails:
+    steps:
+      - step: When the file doesn't download the item stays in Basecamp
+        stub:
+          bc_download: { fails: "Basecamp answered HTTP 404" }
+          bc_fetch:
+            people: []
+            data: { id: 10603036292, filename: "rework-cover3.avif", content_type: "image/avif", byte_size: 7535,
+                    download_url: "https://3.basecampapi.com/6335907/x", folders: [], comments: [], boosts: [] }
+        assert:
+          - result.files == 0
+          - result.trashed == false
+          - result.warning.contains("didn't download")
+          - table("upload").where("basecamp_id", 10603036292).count() == 1
+
+  move-a-chat-line:
+    session: desktop
+    clock: 2026-12-14T10:00:00Z
+    steps:
+      - step: A chat line is copied as plain text with its boost and stays in Basecamp
+        before: |
+          set(bakery, #{ basecamp_id: 49893941 });
+        stub:
+          bc_trash: { status: trashed }
+          bc_fetch:
+            people: [{ id: 53700057, name: "Annie Bryan", email: null, kind: DummyUser, client: false }]
+            data:
+              id: 10603036201
+              body: "<div>Great <b>feedback</b>!</div>"
+              creator: { id: 53700057 }
+              created_at: "2026-12-11T14:52:00.000Z"
+              boosts: [{ id: 695128800, content: "💖", booster: { id: 53700057 } }]
+        do: { action: move_from_basecamp, args: { project: $bakery, tool: chat_line, id: 10603036201 } }
+        assert:
+          - table("chat_line").where("basecamp_id", 10603036201).first().body == "Great feedback!"
+          - result.trashed == false
+          - result.warning == ()
+          - table("boost").where("basecamp_id", 695128800).count() == 1
+          - moved_lines.first().subject_kind == "chat_line"

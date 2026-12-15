@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Deletes a comment with its boosts and its "commented" activity line: its author may, and so may an owner of its project.
+# An exception on comment's and boost's `author` rules (anyone else's delete of a comment is
+# refused there), so the body checks who is asking first. The comment is read under the
+# caller's row rules: a comment they can't see doesn't exist for them.
+kind: script
+label: Delete comment
+params:
+  comment: { type: string }
+returns:
+  deleted: { type: bool }
+body: |
+  let c = table("comment").get(args.comment);
+  if c == () { fail("That comment doesn't exist"); }
+  if !session.is_desktop() && `${c.author}` != `${session.person}` {
+    let mine = table("membership").where("project", c.project).where("person", session.person).first();
+    if mine == () || mine.role != "owner" { fail("Only its author or a project owner can delete a comment"); }
+  }
+  // atomic: the comment goes with its boosts and its activity line.
+  atomic {
+    for b in table("boost").where("comment", c.id).list() { table("boost").delete(b.id); }
+    for a in table("activity").where("comment", c.id).list() { table("activity").delete(a.id); }
+    table("comment").delete(c.id);
+  };
+  #{ deleted: true }

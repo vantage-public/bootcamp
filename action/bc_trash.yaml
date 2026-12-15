@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Puts a Basecamp item in Basecamp's trash (status "trashed"), or takes it out again
+# (status "active"). Its own action so scenario tests can stub it. Called by
+# move_from_basecamp only; not served over the API.
+kind: script
+label: Trash a Basecamp item
+params:
+  project_id: { type: int }
+  id: { type: int }
+  status: { type: string, required: false }
+returns:
+  status: { type: string }
+body: |
+  let status = args.status ?? "trashed";
+  let r = table("bc_status").where("project_id", args.project_id).where("id", args.id).where("status", status).first();
+  if r == () { fail("Basecamp didn't answer"); }
+  #{ status: r.status }

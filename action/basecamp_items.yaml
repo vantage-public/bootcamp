@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The "Move from Basecamp" list for one tool of a linked project: the Basecamp twin's items of
+# that tool still in Basecamp (moved items go to Basecamp's trash). The team only, never
+# clients; that is why the web app gets this list through an action and not as an entity
+# (cmd tables take no row rules). `copied: true` marks an item already in Bootcamp whose
+# trash didn't go through: moving it again only trashes it. Chat lines stay in Basecamp after a
+# move (Basecamp won't trash them), so copied ones are left out.
+kind: script
+label: Basecamp items to move
+params:
+  project: { type: string }
+  tool: { type: string }
+returns:
+  basecamp_project: { type: int }
+  items: { type: array }
+body: |
+  let tables = #{ todolist: "todolist", todo: "todo", message: "message", event: "event", card: "card",
+    doc: "doc", upload: "upload", folder: "folder", chat_line: "chat_line" };
+  if !(args.tool in tables) { fail("Pick a tool: todolist, todo, message, event, card, doc, upload, folder or chat_line"); }
+  let project = table("project").get(args.project);
+  if project == () { fail("No such project"); }
+  if !session.is_desktop() {
+    let mine = table("membership").where("project", args.project).where("person", session.person).first();
+    if mine == () || mine.role == "client" { fail("Only the project's team can move items from Basecamp"); }
+  }
+  // Only a twin its owners linked (link_basecamp_project) is read.
+  if project.basecamp_id == () { fail("Link this project to its Basecamp project first"); }
+  let pid = `${project.id}`;
+  if !pid.contains(":") { pid = `project:${pid}`; }
+  let copied = #{};
+  for r in table(tables[args.tool]).where("project", pid).where("basecamp_id", "is_not", null()).list() {
+    copied[`${r.basecamp_id}`] = true;
+  }
+  let items = [];
+  for it in table("bc_item").where("project_id", project.basecamp_id).where("tool", args.tool).list() {
+    // Chat lines can't be trashed in Basecamp, so a copied line is done: leave it out.
+    if args.tool == "chat_line" && `${it.id}` in copied { continue; }
+    items.push(#{ id: it.id, tool: it.tool, title: it.title, parent_id: it.parent_id, parent_title: it.parent_title,
+      creator_name: it.creator_name, created_at: it.created_at, completed: it.completed,
+      comments_count: it.comments_count, url: it.url, copied: `${it.id}` in copied });
+  }
+  #{ basecamp_project: project.basecamp_id, items: items }

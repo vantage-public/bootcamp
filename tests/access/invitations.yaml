@@ -1,0 +1,55 @@
+# Invitations are withdrawn only through the revoke_invitation action (its sender or a project
+# owner; proven in tests/scenarios/core.yaml, as access tests don't run actions). A direct delete
+# is refused for everyone, the sender included, and nobody edits an invitation (a re-pointed
+# invitation would hand a placeholder's history to whoever holds its link).
+app: bootcamp
+table: invitation
+cases:
+  - name: the sender can't delete their invitation directly
+    as: member.ada
+    record: { email: dora@bootcamp.test }
+    delete: true
+    expect: refused
+
+  - name: a member can't delete an invitation directly
+    as: member.ben
+    record: { email: dora@bootcamp.test }
+    delete: true
+    expect: refused
+
+  - name: nobody re-points an invitation at someone else
+    as: member.ada
+    record: { email: dora@bootcamp.test }
+    patch: { person: "person:ben" }
+    expect: refused
+
+  - name: nobody raises an invitation's role
+    as: member.ben
+    record: { email: dora@bootcamp.test }
+    patch: { role: owner }
+    expect: refused
+
+  - name: a non-member doesn't see the project's invitations
+    as: client.clara
+    list: { count: 0 }
+
+  # Who is invited (emails, roles) is for the project's team only (invitation's `email` rule):
+  # the bakery's clients don't see the bakery's open invitation, its owners and members do.
+  - name: a client doesn't see their project's invitation
+    as: client.clara
+    record: { email: erin@bootcamp.test }
+    read: { visible: false }
+
+  - name: a client of one project and member of another sees only the other's invitations
+    as: mixed.dan
+    list: { count: 1 }
+
+  - name: a member sees the project's invitation
+    as: member.ben
+    record: { email: erin@bootcamp.test }
+    read: { visible: true }
+
+  - name: an owner sees the project's invitation
+    as: member.ada
+    record: { email: erin@bootcamp.test }
+    read: { visible: true }

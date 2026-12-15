@@ -5,5 +5,9 @@ body:
     name: boosts
     observe: boost
     params:
-      columns: [content, author.name, client_visible, created_at]
+      columns:
+        content: { label: Boost }
+        author.name: { label: By }
+        client_visible: {}
+        created_at: { label: Given, render: relative }
       default_sort: { column: created_at, direction: desc }

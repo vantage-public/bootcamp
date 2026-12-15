@@ -18,8 +18,9 @@ invariants:
       if i >= 0 { key = key.sub_string(i + 1); }
       table.with_condition(surreal::expr("project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}))", [key]));
     exceptions:
-      # sign_up runs signed out: it reads the invitations for the new person's email and turns
-      # them into memberships.
+      # sign_up runs signed out: it reads the one invitation whose token came with the invite
+      # link and turns it into a membership (and, through lib/claim.rhai, re-points the
+      # placeholder it names).
       - { type: action, name: sign_up }
       # accept_invitation joins a project the person is not in yet; it looks the invitation up
       # by its token.
@@ -27,10 +28,24 @@ invariants:
       # create_project writes the new project's membership, columns, folder and activity before
       # the caller's membership is visible to the rule. It writes only rows of the new project.
       - { type: action, name: create_project }
-  # Clients (person kind `client`) see only items marked visible to clients.
+      # invite_person and revoke_invitation check the caller's own membership role in the named
+      # project before anything else, and touch only that project's rows. (Lifted so scenario
+      # tests, which can't run this SurrealDB subquery, prove their owner/member/client checks.)
+      - { type: action, name: invite_person }
+      - { type: action, name: revoke_invitation }
+  # A row hidden from clients is seen (and written) only by the project's team: people whose
+  # membership in the row's project is owner or member. Keyed on the membership role, not on
+  # the person's kind, so one person can be on the team of one project and a client of another.
   client_visible:
     script: |
-      if session.kind == "client" { table.where("client_visible", true); }
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("(client_visible = true OR project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}) AND role != 'client'))", [key]));
     exceptions:
-      # sign_up runs signed out and writes a "joined" activity line.
+      # sign_up runs signed out and writes a "joined" activity line; with an invite link that
+      # names a placeholder it (through lib/claim.rhai) re-points that project's rows.
       - { type: action, name: sign_up }
+      # accept_invitation (through lib/claim.rhai) re-points the rows of the invitation's
+      # project that name its placeholder, hidden ones included.
+      - { type: action, name: accept_invitation }

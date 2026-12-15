@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# Downloads a Basecamp file into a run's temp file: reading
+# table("bc_download").where("url", u).where("dest", path) writes the bytes to `path`.
+# The script refuses any path outside a run's temp dir. Only the bc_download action reads it.
+datasource: basecamp
+title: Basecamp download
+columns:
+  id: { type: string, flags: [id] }
+  url: { type: string }
+  dest: { type: string }
+  bytes: { type: int }
+cmd:
+  rhai: |
+    let url = ();
+    let dest = ();
+    for c in conditions {
+      if c.field == "url" { url = c.value; }
+      if c.field == "dest" { dest = c.value; }
+    }
+    if url == () || dest == () { return []; }
+    if !dest.contains("/vantage-run-") || dest.contains("..") { throw `not a run's temp file: ${dest}`; }
+    let out = run(["download", url, dest]);
+    if out.exit_code != 0 { throw out.stderr; }
+    parse_json(out.stdout)

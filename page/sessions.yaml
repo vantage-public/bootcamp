@@ -5,7 +5,10 @@ body:
     name: sessions
     observe: session
     params:
-      columns: [person.name, kind, expires_at]
+      columns:
+        person.name: { label: Person }
+        kind: { labels: { member: Member, client: Client }, color: { blue: [member], cyan: [client] } }
+        expires_at: { label: Expires, render: relative }
       default_sort: { column: expires_at, direction: desc }
       allow_add: false
       allow_edit: false

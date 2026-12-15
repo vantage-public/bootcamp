@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=./datasource-schema-1.json
+# The Basecamp twin, read for "Move from Basecamp" only. One locked program prints JSON; it
+# reads the Basecamp tokens from the project .env itself (a cmd child gets a cleared
+# environment and no secrets). Its tables are read-only and never in the menu.
+type: cmd
+description: Basecamp (test account) through scripts/bc_cmd.py, for moving items over.
+command: ./scripts/bc_cmd.py
+env:
+  BC_ENV_FILE: .env

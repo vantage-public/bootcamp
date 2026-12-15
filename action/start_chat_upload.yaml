@@ -1,0 +1,43 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Step 1 of attaching a file in chat: makes the chat line (with its text, if any) and signs a PUT
+# URL for the file's bytes; the browser PUTs the file and calls confirm_chat_upload. The chat
+# line's rules and hooks apply (team only, posted in one's own name).
+kind: script
+label: Attach a file in chat
+params:
+  project: { type: string }
+  filename: { type: string }
+  content_type: { type: string, required: false }
+  size: { type: int }
+  body: { type: string, required: false }
+returns:
+  line: { type: string }
+  put_url: { type: string }
+  headers: { type: json }   # the PUT's headers (Content-Type) from presign_put
+body: |
+  let name = args.filename ?? "";
+  name.trim();
+  if name == "" { fail("The file needs a name"); }
+  if args.size <= 0 { fail("That file is empty"); }
+  if args.size > 20971520 { fail("Files in chat can be up to 20 MB"); }
+  let text = args.body ?? "";
+  text.trim();
+  // Only safe types are kept (lib/filetype.rhai): an HTML or SVG file is stored as bytes to download.
+  import "filetype" as filetype;
+  let ct = filetype::safe_content_type(args.content_type);
+  let lines = table("chat_line");
+  let id = lines.insert(#{ project: args.project, author: session.person, body: text, filename: name,
+    content_type: ct, size: args.size, created_at: now() });
+  // presign_put can't run inside `atomic:`; when it fails the line is removed again.
+  let put = ();
+  try {
+    put = lines.action("presign_put", #{ id: id, column: "file", content_type: ct, max_size: args.size });
+  } catch (e) {
+    lines.delete(id);
+    let why = `${e}`;
+    if why.contains("files_route") { fail("Attaching files isn't switched on for this server yet"); }
+    fail(`The file can't be attached right now: ${why}`);
+  }
+  let lid = `${id}`;
+  if !lid.contains(":") { lid = `chat_line:${lid}`; }
+  #{ line: lid, put_url: put.url, headers: put.headers }

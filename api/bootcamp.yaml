@@ -48,6 +48,11 @@ entities:
   # To-dos
   - name: todolists
     observe: todolist
+    # New lists come through add_todolist (project, maker, activity line); project and
+    # created_by never change, "Visible to clients" only through set_client_visible (the
+    # comments, boosts and activity lines of its to-dos follow).
+    deny: { actions: [insert] }
+    writable: [name, description, position]
     params:
       columns: [project, name, description, position, client_visible, created_by, created_by.name, created_at, basecamp_id, todo_count, done_count]
       filter: [project, client_visible, basecamp_id]
@@ -65,12 +70,12 @@ entities:
     deny: { actions: [update] }
     params:
       columns: [project, project.name, todo, todo.title, person, person.name, todo_completed, todo_due_on, todo_created_by, todo_list_name]
-      filter: [project, todo, person, todo_completed, todo_created_by]
+      filter: [project, todo, person, todo_completed, todo_created_by, todo_due_on]
   - name: todo_steps
     observe: todo_step
     params:
-      columns: [project, todo, title, assignee, assignee.name, due_on, done, position, basecamp_id]
-      filter: [project, todo, assignee, done, due_on]
+      columns: [project, project.name, todo, todo.title, title, assignee, assignee.name, due_on, done, position, basecamp_id]
+      filter: [project, todo, assignee, done, due_on, title]
       default_sort: position
 
   # Message board
@@ -83,24 +88,34 @@ entities:
       default_sort: position
   - name: messages
     observe: message
+    # Posting (post_message) and deleting (delete_message) are actions: an activity line, and
+    # the comments, boosts and bookmarks that go with it.
+    deny: { actions: [insert, delete] }
+    # project and author never change; "Visible to clients" changes only through
+    # set_client_visible (its comments, boosts and activity follow).
+    writable: [subject, body, category, pinned]
     params:
       columns: [project, subject, body, category, category.name, category.emoji, pinned, author, author.name, created_at, client_visible, basecamp_id, comment_count]
-      filter: [project, category, pinned, author, client_visible, basecamp_id]
+      filter: [project, subject, category, pinned, author, client_visible, basecamp_id]
       default_sort: -created_at
 
   # Calendar
   - name: events
     observe: event
+    # Adding (add_event) and deleting (delete_event) are actions, as for messages.
+    deny: { actions: [insert, delete] }
+    # As for messages: project and created_by never change, client_visible through set_client_visible.
+    writable: [title, starts_at, ends_at, all_day, notes]
     params:
-      columns: [project, project.name, title, starts_at, ends_at, all_day, notes, client_visible, created_by, created_by.name, created_at, basecamp_id, comment_count]
-      filter: [project, starts_at, ends_at, client_visible, basecamp_id]
+      columns: [project, project.name, title, starts_at, ends_at, until, all_day, notes, client_visible, created_by, created_by.name, created_at, basecamp_id, comment_count]
+      filter: [project, title, starts_at, ends_at, until, client_visible, basecamp_id]
       default_sort: starts_at
   - name: event_participants
     observe: event_participant
     deny: { actions: [update] }
     params:
-      columns: [project, event, event.title, person, person.name]
-      filter: [project, event, person]
+      columns: [project, project.name, event, event.title, person, person.name, event_starts_at, event_ends_at, event_all_day, event_until]
+      filter: [project, event, person, event_starts_at, event_until]
 
   # Card table
   - name: card_columns
@@ -111,9 +126,13 @@ entities:
       default_sort: position
   - name: cards
     observe: card
+    # New cards come through add_card; project and created_by never change (the project
+    # follows the column, stamped by the card hook).
+    deny: { actions: [insert] }
+    writable: [card_column, title, notes, due_on, position, on_hold]
     params:
       columns: [project, card_column, card_column.name, title, notes, due_on, position, on_hold, created_by, created_by.name, created_at, basecamp_id, step_count, steps_done, comment_count]
-      filter: [project, card_column, on_hold, due_on, basecamp_id]
+      filter: [project, card_column, on_hold, due_on, basecamp_id, title]
       default_sort: position
   - name: card_assignees
     observe: card_assignee
@@ -131,29 +150,40 @@ entities:
   # Docs and files
   - name: folders
     observe: folder
+    # project (stamped from the parent), created_by and "Visible to clients" (set_client_visible)
+    # are never written by a client.
+    writable: [parent, title, position]
     params:
       columns: [project, parent, title, position, client_visible, created_by, created_by.name, created_at, basecamp_id, doc_count, upload_count]
-      filter: [project, parent, client_visible]
+      filter: [project, parent, client_visible, title]
       default_sort: position
   - name: docs
     observe: doc
+    # New docs come through add_doc; project, author and "Visible to clients" are never written here.
+    deny: { actions: [insert] }
+    writable: [folder, title, body, position, updated_at]
     params:
       columns: [project, folder, title, body, position, client_visible, author, author.name, created_at, updated_at, basecamp_id, comment_count]
-      filter: [project, folder, client_visible, author]
+      filter: [project, folder, client_visible, author, title]
       default_sort: position
   - name: uploads
     observe: upload
+    # Files come through start_upload / confirm_upload; project, uploaded_by, "Visible to
+    # clients" and the stored type and size are never written here.
+    deny: { actions: [insert] }
+    writable: [folder, filename, description, position]
     params:
       columns: [project, folder, filename, description, content_type, size, position, client_visible, uploaded_by, uploaded_by.name, created_at, basecamp_id, comment_count]
-      filter: [project, folder, client_visible, content_type]
+      filter: [project, folder, client_visible, content_type, filename]
       default_sort: -created_at
 
   # Chat
   - name: chat_lines
     observe: chat_line
-    writable: [project, body, filename, content_type]
+    # A file is attached through start_chat_upload / confirm_chat_upload, not written here.
+    writable: [project, body]
     params:
-      columns: [project, author, author.name, body, created_at, filename, content_type, basecamp_id]
+      columns: [project, author, author.name, body, created_at, filename, content_type, size, basecamp_id]
       filter: [project, author, created_at]
       default_sort: created_at
 
@@ -188,11 +218,49 @@ entities:
       columns: [person, project, project.name, title, subject_kind, created_at, todo, message, event, card, doc, upload]
       filter: [project, subject_kind]
       default_sort: -created_at
+  # Activity by others on items I made, am assigned to or commented on (table/notification.yaml),
+  # and when I last read them (one private row per person).
+  - name: notifications
+    observe: notification
+    read_only: true
+    params:
+      columns: [project, project.name, actor, actor.name, verb, subject_kind, summary, at, todolist, todo, message, event, card, doc, upload, folder, comment]
+      filter: [project, at, subject_kind]
+      default_sort: -at
+  - name: notification_reads
+    observe: notification_read
+    writable: [person, seen_at]
+    deny: { actions: [delete] }
+    params:
+      columns: [person, seen_at]
+      filter: [person]
 
-actions: [sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_comment]
+actions: [
+  # The jump box and search page: titles across my projects, through the row rules.
+  search_items,
+  # Chat: attach a file to a new line (signed PUT, then a check of the bytes).
+  start_chat_upload, confirm_chat_upload,
+  sign_in, sign_up, sign_out, accept_invitation, invite_person, create_project, add_todo, add_todolist, add_comment,
+  # A project owner deletes someone else's comment (authors delete their own directly).
+  delete_comment,
+  # An invitation's sender or a project owner withdraws it (direct deletes are refused).
+  revoke_invitation,
+  # Message board and calendar: post / add with an activity line; delete with comments etc.
+  post_message, delete_message, add_event, delete_event,
+  # Move from Basecamp (team only; each body refuses clients): pick a twin, list a tool's
+  # items still in Basecamp, move one.
+  basecamp_projects, link_basecamp_project, basecamp_items, move_from_basecamp,
+  # Card table (team only): add with an activity line, drag (move_card), delete with what
+  # hangs on it; a deleted column's cards go to triage.
+  add_card, move_card, delete_card, delete_card_column,
+  # Docs & files: new doc, upload (start, PUT the bytes, confirm), "Visible to clients",
+  # delete (a folder with everything inside).
+  add_doc, start_upload, confirm_upload, set_client_visible, delete_docs_item]
 
 media:
-  /media/uploads/: { table: upload, column: file, access: signed_in }
+  # `signed_in` reads the row by id as the request's session, through every row rule: a
+  # non-member, or a client asking for a file hidden from clients, gets 404.
+  /media/uploads/: { table: upload, column: file, content_type: content_type, access: signed_in }
   /media/chat/: { table: chat_line, column: file, access: signed_in }
 
 auth:

@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Post a message on a project's board, with a line in the project's activity. The message hooks
+# stamp the author and time, clean the HTML, and refuse a client's team-only message.
+kind: script
+label: Post a message
+params:
+  project: { type: string }
+  subject: { type: string }
+  body: { type: string, required: false }
+  category: { type: string, required: false }        # message_category id
+  client_visible: { type: bool, required: false }
+  pinned: { type: bool, required: false }
+returns:
+  message: { type: string }
+# atomic: the message and its activity line land together.
+atomic: true
+body: |
+  let subject = args.subject ?? "";
+  subject.trim();
+  if subject == "" { fail("Give the message a subject"); }
+  let p = table("project").get(args.project);
+  if p == () { fail("That project doesn't exist"); }
+  let me = session.person;
+  let visible = args.client_visible == true;
+  let m = #{ project: args.project, subject: subject, author: me, created_at: now(),
+    client_visible: visible, pinned: args.pinned == true };
+  if args.body != () && args.body != "" { m.body = args.body; }
+  if args.category != () && args.category != "" { m.category = args.category; }
+  let id = table("message").insert(m);
+  table("activity").insert(#{ project: args.project, actor: me, verb: "created", subject_kind: "message", message: id,
+    summary: subject, at: now(), client_visible: visible });
+  let mid = `${id}`;
+  if !mid.contains(":") { mid = `message:${mid}`; }
+  #{ message: mid }

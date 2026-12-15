@@ -1,7 +1,9 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# A signed-in person opens an invite link: the invitation becomes their membership.
+# A signed-in person opens an invite link: that invitation, found only by its secret token,
+# becomes their membership. When it names a placeholder (invitation.person, made by a move from
+# Basecamp), the placeholder's rows in that project become the person's (lib/claim.rhai).
 # Listed as an exception on the datasource's `project` rule (the person is not in the project
-# yet), so the body finds the invitation only by its secret token.
+# yet), and on the rules the hand-over needs lifted.
 kind: script
 label: Accept invitation
 params:
@@ -14,6 +16,14 @@ body: |
   if inv == () { fail("This invitation doesn't exist or was withdrawn"); }
   if inv.accepted_at != () { fail("This invitation was already used"); }
   let me = session.person;
+  // An invitation that names a placeholder hands that placeholder's history over, so it is for
+  // the person it was sent to: not for whoever sent it, and not for the project's own team (who
+  // can see the invite links they or their colleagues made).
+  if inv.person != () {
+    let refuse = "This invitation was made for someone else";
+    if inv.invited_by != () && `${inv.invited_by}` == `${me}` { fail(refuse); }
+    if table("membership").where("project", inv.project).where("person", me).where("role", "in", ["owner", "member"]).count() > 0 { fail(refuse); }
+  }
   // atomic: the membership, the used invitation and the activity line land together.
   atomic {
     if table("membership").where("project", inv.project).where("person", me).count() == 0 {
@@ -23,4 +33,16 @@ body: |
     }
     table("invitation").patch(inv.id, #{ accepted_at: now() });
   };
+  if inv.person != () && `${inv.person}` != `${me}` {
+    let ph = table("person").get(inv.person);
+    if ph != () && ph.placeholder == true {
+      import "claim" as c;
+      let tables = #{};
+      for k in c::tables_needed() { tables[k] = table(k); }
+      atomic {
+        let h = c::hand_over(tables, ph, `${me}`, `${inv.project}`);
+        if h.basecamp_id != () { table("person").patch(me, #{ basecamp_id: h.basecamp_id }); }
+      };
+    }
+  }
   #{ project: `${inv.project}` }

@@ -5,5 +5,10 @@ body:
     name: people
     observe: account
     params:
-      columns: [name, email, title, kind, created_at]
+      columns:
+        name: {}
+        email: {}
+        title: { label: Job title }
+        kind: { labels: { member: Member, client: Client }, color: { blue: [member], cyan: [client] } }
+        created_at: { label: Joined }
       default_sort: { column: name, direction: asc }

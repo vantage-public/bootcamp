@@ -1,0 +1,103 @@
+# Docs & Files: who made a doc, file or folder, and its project, never change after it is made
+# (delete_docs_item lets a client delete only what they added); "Visible to clients" changes
+# only through set_client_visible; a folder never goes under itself or one of its own folders,
+# or into another project (validate hooks, lib/team.rhai).
+app: bootcamp
+table: doc
+cases:
+  - name: a client can't make Ada's doc theirs
+    as: client.clara
+    record: { title: Site map }
+    patch: { author: "person:clara" }
+    expect: refused
+
+  - name: a member can't make someone else's doc theirs
+    as: member.ben
+    record: { title: How we sound }
+    patch: { author: "person:ben" }
+    expect: refused
+
+  - name: a doc can't move to another project
+    as: member.ada
+    record: { title: How we sound }
+    patch: { project: "project:hiring" }
+    expect: refused
+
+  - name: a doc can't move to a folder of another project
+    as: member.ada
+    record: { title: How we sound }
+    patch: { folder: "folder:hiring_root" }
+    expect: refused
+
+  - name: a member moves a doc to another folder of the project
+    as: member.ben
+    record: { title: How we sound }
+    patch: { folder: "folder:bakery_root" }
+    expect: allowed
+
+  - name: a member edits a doc's text (the team edits docs)
+    as: member.ben
+    record: { title: How we sound }
+    patch: { title: How we sound online }
+    expect: allowed
+
+  - name: a doc's client setting changes only through its switch
+    as: member.ada
+    record: { title: Technical setup }
+    patch: { client_visible: true }
+    expect: refused
+
+  # A placeholder's doc and folder (moved from Basecamp) change hands only through the
+  # invitation that names the placeholder (the author / creator column's table rule).
+  - name: a member can't take over a placeholder's doc
+    as: member.ben
+    record: { title: Old supplier list }
+    patch: { author: "person:ben" }
+    expect: refused
+
+  - name: a member can't take over a placeholder's folder
+    as: member.ben
+    table: folder
+    record: { title: From Basecamp }
+    patch: { created_by: "person:ben" }
+    expect: refused
+
+  # Files (upload) follow the same rule. Their patch cases are left out: the run's revert check
+  # reports `upload` rows (a table with a binary column) "isn't as it was after the revert" though
+  # the refused patch changed nothing, as for chat lines (FEEDBACK.md). Both cases (Clara and Ben
+  # making Ada's palette.txt theirs) came back `refused` on 2026-12-14 before the revert check.
+
+  - name: a folder's creator can't be changed
+    as: member.ada
+    table: folder
+    record: { title: Team notes }
+    patch: { created_by: "person:ada" }
+    expect: refused
+
+  - name: a folder can't go inside itself
+    as: member.ada
+    table: folder
+    record: { title: Brand }
+    patch: { parent: "folder:bakery_brand" }
+    expect: refused
+
+  - name: a folder can't go into another project
+    as: member.ada
+    table: folder
+    record: { title: Brand }
+    patch: { parent: "folder:hiring_root" }
+    expect: refused
+
+  - name: the root folder can't be put inside one of its folders
+    as: member.ada
+    table: folder
+    record: { title: Docs & Files, project: "project:bakery" }
+    patch: { parent: "folder:bakery_brand" }
+    expect: refused
+
+  - name: a folder moves into another folder of the project
+    as: member.ada
+    table: folder
+    record: { title: Team notes }
+    patch: { parent: "folder:bakery_brand" }
+    expect: allowed

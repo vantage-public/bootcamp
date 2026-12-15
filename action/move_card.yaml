@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Move a card to a place in a column (the drag on the card table, and "Move to" on a card's
+# page): `position` is its 1-based place among the column's cards in the same section (on hold
+# or not); the other cards of that section are renumbered 1..n. Moving to another column writes
+# a "moved" activity line; reordering inside a column doesn't.
+kind: script
+label: Move card
+params:
+  card: { type: string }
+  card_column: { type: string }
+  position: { type: int, required: false }   # leave out: at the bottom
+  on_hold: { type: bool, required: false }   # leave out: not on hold
+returns:
+  card: { type: string }
+  moved: { type: bool }
+atomic: true
+body: |
+  let card = table("card").get(args.card);
+  if card == () { fail("That card doesn't exist"); }
+  let col = table("card_column").get(args.card_column);
+  if col == () { fail("That column doesn't exist"); }
+  if `${col.project}` != `${card.project}` { fail("Cards move only within their own project's card table"); }
+  let hold = args.on_hold == true && col.kind == "column";
+  let others = [];
+  for c in table("card").where("card_column", col.id).where("on_hold", hold).sort("position", "asc").list() {
+    if `${c.id}` != `${card.id}` { others.push(c); }
+  }
+  let at = if args.position == () { others.len() } else { args.position - 1 };
+  if at < 0 { at = 0; }
+  if at > others.len() { at = others.len(); }
+  let i = 0;
+  let n = 1;
+  for c in others {
+    if i == at { n += 1; }
+    if c.position != n { table("card").patch(c.id, #{ position: n }); }
+    n += 1;
+    i += 1;
+  }
+  let changed = `${card.card_column}` != `${col.id}`;
+  table("card").patch(card.id, #{ card_column: col.id, on_hold: hold, position: at + 1 });
+  if changed {
+    table("activity").insert(#{ project: card.project, actor: session.person, verb: "moved", subject_kind: "card",
+      card: card.id, summary: `${card.title} → ${col.name}`, at: now(), client_visible: false });
+  }
+  let cid = `${card.id}`;
+  if !cid.contains(":") { cid = `card:${cid}`; }
+  #{ card: cid, moved: changed }

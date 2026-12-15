@@ -1,0 +1,177 @@
+[
+ {
+  "type": "Todolist",
+  "id": 10603074335,
+  "title": "Discovery"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074349,
+  "title": "Interview five customers about the current site"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074364,
+  "title": "Audit the existing pages and traffic"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074398,
+  "title": "Write up the findings"
+ },
+ {
+  "type": "Todolist",
+  "id": 10603074411,
+  "title": "Design"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074421,
+  "title": "Wireframe the home page"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074435,
+  "title": "Wireframe pricing and sign-up"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074464,
+  "title": "Pick the type and colour palette"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074473,
+  "title": "Design review with the whole team"
+ },
+ {
+  "type": "Todolist",
+  "id": 10603074485,
+  "title": "Build"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074496,
+  "title": "Set up hosting and the staging site"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074510,
+  "title": "Build the page templates"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074533,
+  "title": "Move the blog posts over"
+ },
+ {
+  "type": "Todolist",
+  "id": 10603074540,
+  "title": "Launch"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074548,
+  "title": "Redirect the old URLs"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074556,
+  "title": "Write the launch announcement"
+ },
+ {
+  "type": "Todo",
+  "id": 10603074572,
+  "title": "Launch!"
+ },
+ {
+  "type": "Comment",
+  "id": 10603074577,
+  "title": "Re: Write up the findings"
+ },
+ {
+  "type": "Comment",
+  "id": 10603074585,
+  "title": "Re: Wireframe the home page"
+ },
+ {
+  "type": "Message",
+  "id": 10603074603,
+  "title": "\ud83d\udce2 Kickoff: what we're building and why"
+ },
+ {
+  "type": "Message",
+  "id": 10603074609,
+  "title": "\ud83d\udca1 Idea: a customer stories page"
+ },
+ {
+  "type": "Message",
+  "id": 10603074622,
+  "title": "\u2728 Holiday schedule"
+ },
+ {
+  "type": "Comment",
+  "id": 10603074627,
+  "title": "Re: \ud83d\udce2 Kickoff: what we're building and why"
+ },
+ {
+  "type": "Comment",
+  "id": 10603074636,
+  "title": "Re: \ud83d\udca1 Idea: a customer stories page"
+ },
+ {
+  "type": "Schedule::Entry",
+  "id": 10603074645,
+  "title": "Customer interviews"
+ },
+ {
+  "type": "Schedule::Entry",
+  "id": 10603074655,
+  "title": "Wireframe review"
+ },
+ {
+  "type": "Schedule::Entry",
+  "id": 10603074661,
+  "title": "Office closed"
+ },
+ {
+  "type": "Schedule::Entry",
+  "id": 10603074667,
+  "title": "Design review"
+ },
+ {
+  "type": "Schedule::Entry",
+  "id": 10603074673,
+  "title": "Launch day"
+ },
+ {
+  "type": "Chat::Lines::Text",
+  "id": 10603074681,
+  "title": "Morning! Interview notes are going up today."
+ },
+ {
+  "type": "Chat::Lines::Text",
+  "id": 10603074696,
+  "title": "Thanks. Can someone send me the old sitemap?"
+ },
+ {
+  "type": "Chat::Lines::Text",
+  "id": 10603074710,
+  "title": "Sent it over in Docs & Files."
+ },
+ {
+  "type": "Vault",
+  "id": 10603074716,
+  "title": "Research"
+ },
+ {
+  "type": "Document",
+  "id": 10603074722,
+  "title": "Interview findings"
+ },
+ {
+  "type": "Document",
+  "id": 10603074730,
+  "title": "Site map draft"
+ }
+]

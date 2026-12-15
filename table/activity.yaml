@@ -13,7 +13,7 @@ columns:
   subject_kind: { type: string, label: Item kind, enum: [project, todolist, todo, message, event, card, doc, upload, folder, comment, chat_line] }
   summary: { type: string, flags: [title, searchable] }
   at: { type: timestamp, time_precision: minutes, label: When }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   todolist: { type: string, label: To-do list, references: todolist }
   todo: { type: string, label: To-do, references: todo }
   message: { type: string, references: message }

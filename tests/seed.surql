@@ -9,6 +9,12 @@ DELETE todo_step; DELETE todo_assignee; DELETE todo; DELETE todolist; DELETE sta
 CREATE person:ada SET name = "Ada Moreno", email = "ada@bootcamp.test", title = "Studio lead", avatar_color = "#c0504d", kind = "member", password_hash = crypto::argon2::generate("bootcamp123"), created_at = d"2026-11-02T09:00:00Z";
 CREATE person:ben SET name = "Ben Okafor", email = "ben@bootcamp.test", title = "Developer", avatar_color = "#4f81bd", kind = "member", password_hash = crypto::argon2::generate("bootcamp123"), created_at = d"2026-11-03T09:00:00Z";
 CREATE person:clara SET name = "Clara Lind", email = "clara@client.test", title = "Owner, Lind Bakery", avatar_color = "#9bbb59", kind = "client", password_hash = crypto::argon2::generate("bootcamp123"), created_at = d"2026-11-05T09:00:00Z";
+-- Dan is on the team of Spring hiring and a client of the bakery: access follows the membership
+-- role per project. His kind says "client" on purpose: the rules never read it.
+CREATE person:dan SET name = "Dan Price", email = "dan@bootcamp.test", title = "Recruiter", avatar_color = "#8064a2", kind = "client", password_hash = crypto::argon2::generate("bootcamp123"), created_at = d"2026-11-06T09:00:00Z";
+-- Pip is a placeholder, as a move from Basecamp makes one (no password, no membership): the
+-- author of a few team-only bakery items below, so access tests prove nobody takes them over.
+CREATE person:pip SET name = "Pip Hollis", email = "basecamp-990001@placeholder.invalid", avatar_color = "#4bacc6", kind = "member", placeholder = true, basecamp_id = 990001, created_at = d"2026-11-07T09:00:00Z";
 
 -- Message categories (shared by every project)
 CREATE message_category:announce SET name = "Announcement", emoji = "📣", position = 1;
@@ -25,7 +31,11 @@ CREATE membership:bakery_ben SET project = project:bakery, person = person:ben, 
 CREATE membership:bakery_clara SET project = project:bakery, person = person:clara, role = "client";
 CREATE membership:hiring_ada SET project = project:hiring, person = person:ada, role = "owner";
 CREATE membership:hiring_ben SET project = project:hiring, person = person:ben, role = "member";
+CREATE membership:hiring_dan SET project = project:hiring, person = person:dan, role = "member";
+CREATE membership:bakery_dan SET project = project:bakery, person = person:dan, role = "client";
 CREATE invitation:dora SET project = project:hiring, email = "dora@bootcamp.test", role = "member", token = "demo-invite-dora-7f3k", invited_by = person:ada, created_at = d"2026-12-12T15:00:00Z";
+-- An open bakery invitation sent by a member: its project's clients must not see it.
+CREATE invitation:erin SET project = project:bakery, email = "erin@bootcamp.test", role = "member", token = "demo-invite-erin-4q8w", invited_by = person:ben, created_at = d"2026-12-13T09:30:00Z";
 CREATE star:ada_bakery SET person = person:ada, project = project:bakery;
 
 -- To-dos
@@ -54,14 +64,17 @@ CREATE message:kickoff SET project = project:bakery, subject = "Welcome to the b
 CREATE message:colours SET project = project:bakery, subject = "Colour ideas for the homepage", body = "<p>Warm crust brown with a cream background? Mock-ups next week.</p>", category = message_category:idea, author = person:ben, created_at = d"2026-12-01T10:00:00Z", client_visible = true;
 CREATE message:budget SET project = project:bakery, subject = "Budget check before launch", body = "<p>We are at 80% of the agreed hours. Team only for now.</p>", category = message_category:headsup, author = person:ada, created_at = d"2026-12-10T16:00:00Z", client_visible = false;
 CREATE message:roles SET project = project:hiring, subject = "What we look for this round", body = "<p>Curious people who like small teams. Experience with web apps is a plus.</p>", category = message_category:announce, pinned = true, author = person:ada, created_at = d"2026-11-21T10:00:00Z";
+CREATE message:handover SET project = project:bakery, subject = "Notes from the old board", body = "<p>Moved in from Basecamp.</p>", author = person:pip, created_at = d"2026-11-12T10:00:00Z", client_visible = false;
 
 -- Calendar
 CREATE event:review SET project = project:bakery, title = "Design review with Clara", starts_at = d"2026-12-17T10:00:00Z", ends_at = d"2026-12-17T11:00:00Z", notes = "<p>Walk through the homepage and the menu page.</p>", client_visible = true, created_by = person:ada, created_at = d"2026-12-05T09:00:00Z";
 CREATE event:launch SET project = project:bakery, title = "Launch day", starts_at = d"2026-12-22T00:00:00Z", all_day = true, client_visible = true, created_by = person:ada, created_at = d"2026-12-05T09:05:00Z";
 CREATE event:retro SET project = project:bakery, title = "Team retro", starts_at = d"2026-12-23T15:00:00Z", ends_at = d"2026-12-23T16:00:00Z", client_visible = false, created_by = person:ben, created_at = d"2026-12-06T09:00:00Z";
 CREATE event:interviews SET project = project:hiring, title = "First interviews", starts_at = d"2026-12-19T09:00:00Z", ends_at = d"2026-12-19T12:00:00Z", created_by = person:ada, created_at = d"2026-12-02T09:00:00Z";
+CREATE event:handover SET project = project:bakery, title = "Supplier call (moved)", starts_at = d"2026-12-18T09:00:00Z", ends_at = d"2026-12-18T09:30:00Z", client_visible = false, created_by = person:pip, created_at = d"2026-11-12T10:05:00Z";
 CREATE event_participant:review_ada SET project = project:bakery, event = event:review, person = person:ada;
 CREATE event_participant:review_clara SET project = project:bakery, event = event:review, person = person:clara;
+CREATE event_participant:review_pip SET project = project:bakery, event = event:review, person = person:pip;
 CREATE event_participant:retro_ada SET project = project:bakery, event = event:retro, person = person:ada;
 CREATE event_participant:retro_ben SET project = project:bakery, event = event:retro, person = person:ben;
 CREATE event_participant:interviews_ada SET project = project:hiring, event = event:interviews, person = person:ada;
@@ -93,11 +106,16 @@ CREATE folder:bakery_root SET project = project:bakery, title = "Docs & Files", 
 CREATE folder:bakery_brand SET project = project:bakery, parent = folder:bakery_root, title = "Brand", client_visible = true, position = 1, created_by = person:ada;
 CREATE folder:bakery_internal SET project = project:bakery, parent = folder:bakery_root, title = "Team notes", client_visible = false, position = 2, created_by = person:ben;
 CREATE folder:hiring_root SET project = project:hiring, title = "Docs & Files", position = 0, created_by = person:ada;
+CREATE folder:handover SET project = project:bakery, parent = folder:bakery_internal, title = "From Basecamp", client_visible = false, position = 3, created_by = person:pip;
 CREATE doc:sitemap SET project = project:bakery, folder = folder:bakery_root, title = "Site map", body = "<h2>Pages</h2><ul><li>Home</li><li>Menu</li><li>Order</li><li>Visit us</li></ul>", client_visible = true, author = person:ada, created_at = d"2026-11-13T09:00:00Z";
 CREATE doc:voice SET project = project:bakery, folder = folder:bakery_brand, title = "How we sound", body = "<p>Friendly, short sentences, no jargon.</p>", client_visible = true, author = person:ada, created_at = d"2026-11-18T09:00:00Z";
 CREATE doc:stack SET project = project:bakery, folder = folder:bakery_internal, title = "Technical setup", body = "<p>Static site, order form posts to a mailbox.</p>", client_visible = false, author = person:ben, created_at = d"2026-11-19T09:00:00Z";
 CREATE doc:questions SET project = project:hiring, folder = folder:hiring_root, title = "Interview questions", body = "<ol><li>Tell us about something you built.</li><li>How do you get unstuck?</li></ol>", author = person:ada, created_at = d"2026-11-22T09:00:00Z";
+CREATE doc:handover SET project = project:bakery, folder = folder:bakery_internal, title = "Old supplier list", body = "<p>Moved in from Basecamp.</p>", client_visible = false, author = person:pip, created_at = d"2026-11-12T10:10:00Z";
 CREATE upload:palette SET project = project:bakery, folder = folder:bakery_brand, filename = "palette.txt", content_type = "text/plain", size = 38, file = <bytes>"crust #8b5a2b\ncream #f6efe3\nrye #3b2f2f\n", client_visible = true, uploaded_by = person:ada, created_at = d"2026-11-18T10:00:00Z";
+-- A team-only file (clients get 404 from /media/uploads/) and a file of the other project (non-members get 404).
+CREATE upload:costs SET project = project:bakery, folder = folder:bakery_internal, filename = "costs.txt", content_type = "text/plain", size = 21, file = <bytes>"hosting 12 EUR/month\n", client_visible = false, uploaded_by = person:ben, created_at = d"2026-11-19T10:00:00Z";
+CREATE upload:brief SET project = project:hiring, folder = folder:hiring_root, filename = "brief.txt", content_type = "text/plain", size = 24, file = <bytes>"two juniors, by March.\n\n", client_visible = true, uploaded_by = person:ada, created_at = d"2026-11-22T10:00:00Z";
 
 -- Chat
 CREATE chat_line:c1 SET project = project:bakery, author = person:ada, body = "Morning! Mock-ups are in the Brand folder.", created_at = d"2026-12-12T08:30:00Z";

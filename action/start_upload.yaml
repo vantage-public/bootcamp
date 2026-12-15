@@ -1,0 +1,42 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Step 1 of a file upload from the web app: makes the file's row in a Docs & Files folder and
+# signs a PUT URL for its bytes (the browser then PUTs the file and calls confirm_upload).
+# The upload hook stamps the project and uploader and refuses a client's hidden file.
+kind: script
+label: Start upload
+params:
+  folder: { type: string }
+  filename: { type: string }
+  content_type: { type: string, required: false }
+  size: { type: int }
+  client_visible: { type: bool, required: false }
+returns:
+  id: { type: string }
+  put_url: { type: string }
+  headers: { type: json }   # the PUT's headers (Content-Type) from presign_put
+body: |
+  let name = args.filename ?? "";
+  name.trim();
+  if name == "" { fail("The file needs a name"); }
+  if args.size <= 0 { fail("That file is empty"); }
+  if args.size > 20971520 { fail("Files can be up to 20 MB"); }
+  let folder = table("folder").get(args.folder);
+  if folder == () { fail("That folder doesn't exist"); }
+  // Only safe types are kept (lib/filetype.rhai): an HTML or SVG file is stored as bytes to download.
+  import "filetype" as filetype;
+  let ct = filetype::safe_content_type(args.content_type);
+  let uploads = table("upload");
+  let id = uploads.insert(#{ folder: folder.id, project: folder.project, filename: name, content_type: ct,
+    size: args.size, client_visible: args.client_visible == true, uploaded_by: session.person, created_at: now() });
+  let put = ();
+  try {
+    put = uploads.action("presign_put", #{ id: id, column: "file", content_type: ct, max_size: args.size });
+  } catch (e) {
+    // No signed URL (e.g. files_route not set up): don't leave an empty file row behind.
+    uploads.delete(id);
+    log(`start_upload: ${e}`);
+    fail("Uploads aren't available right now; please tell the person who runs Bootcamp");
+  }
+  let uid = `${id}`;
+  if !uid.contains(":") { uid = `upload:${uid}`; }
+  #{ id: uid, put_url: put.url, headers: put.headers }

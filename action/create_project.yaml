@@ -18,6 +18,10 @@ body: |
   if name == "" { fail("Give the project a name"); }
   let owner = if session.is_desktop() { args.owner } else { session.person };
   if owner == () || owner == "" { fail("Pick who owns the project"); }
+  // Clients don't start projects: refused when every membership the owner holds is a client one
+  // (the web app's rule). Someone with no memberships yet may start their first project.
+  let roles = table("membership").where("person", owner).list().map(|m| m.role);
+  if roles.len() > 0 && roles.all(|r| r == "client") { fail("Clients can't start projects; ask the team to start one for you"); }
   let p = table("project").insert(#{ name: name, description: args.description, archived: false,
     created_by: owner, created_at: now() });
   table("membership").insert(#{ project: p, person: owner, role: "owner", created_at: now() });

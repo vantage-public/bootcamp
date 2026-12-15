@@ -10,7 +10,7 @@ columns:
   title: { type: string, flags: [mandatory, title, searchable] }
   body: { type: string }
   position: { type: int }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   author: { type: string, references: { table: person, kind: has_one, name: author } }
   author.name: { type: string, label: Author }
   created_at: { type: timestamp, time_precision: minutes, label: Created }
@@ -20,6 +20,26 @@ columns:
 references:
   comments: { table: comment, kind: has_many, foreign_key: doc }
   boosts: { table: boost, kind: has_many, foreign_key: doc }
+invariants:
+  # "Visible to clients" changes only through set_client_visible, which carries it to what is
+  # inside, the folders above, and the comments, boosts and activity lines.
+  id:
+    script: |
+      table.before_update(|record, stored| {
+        if record.client_visible != stored.client_visible { throw "Change who sees it with the \"Visible to clients\" switch"; }
+      });
+    exceptions:
+      - { type: action, name: set_client_visible }
+  # The author never changes (it decides who may change and delete it), except through the
+  # placeholder hand-over (lib/claim.rhai) run by accept_invitation and sign_up.
+  author:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.author}` != `${stored.author}` { throw "The author of a doc can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {
@@ -33,4 +53,20 @@ hook:
       let p = table("folder").get(record.folder);
       if p != () { record.project = p.project; }
     }
+    // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
+    if record.client_visible != true {
+      import "team" as team;
+      let why = team::team_refusal(table("membership"), session, record.project, "Items hidden from clients");
+      if why != () { throw why; }
+    }
     record
+  validate: |
+    // Fixed after it is made: its project and author (delete_docs_item lets a client delete
+    // only a doc they added). A move stays inside the project (lib/team.rhai).
+    if op != "insert" {
+      import "team" as team;
+      let why = team::fixed_refusal(table("person"), session, stored, record, "author", "a doc");
+      if why != () { throw why; }
+      let bad = team::folder_refusal(table("folder"), stored, record);
+      if bad != () { throw bad; }
+    }

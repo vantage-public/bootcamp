@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=./table-schema-1.json
+# The Basecamp account's projects, to pick a twin from when linking a Bootcamp project. The
+# sample project ("Making a Podcast", 49893941) is added by id: Basecamp's list leaves it out.
+datasource: basecamp
+title: Basecamp project
+columns:
+  id: { type: int, flags: [id], label: Basecamp id }
+  name: { type: string, flags: [title, searchable] }
+  description: { type: string }
+  status: { type: string }
+  url: { type: string, label: Link }
+cmd:
+  rhai: |
+    let out = run(["projects"]);
+    if out.exit_code != 0 { throw out.stderr; }
+    parse_json(out.stdout)

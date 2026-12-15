@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# The jump box and the search page: projects and items whose title contains the text, across
+# the caller's projects. Each table is read as the caller's session, so the row rules decide
+# what turns up (a client finds only what they may see: no cards, no team-only items).
+# A few hits per kind, projects first; `kind` names the item's table.
+kind: script
+label: Search
+params:
+  q: { type: string }
+  per_kind: { type: int, required: false }
+returns:
+  results: { type: array }
+body: |
+  let q = if args.q == () { "" } else { args.q };
+  q.trim();
+  if q.len() < 2 { return #{ results: [] }; }
+  let n = if args.per_kind == () || args.per_kind < 1 { 6 } else if args.per_kind > 25 { 25 } else { args.per_kind };
+  let out = [];
+  for p in table("project").where("name", "like", q).limit(n).list() {
+    out.push(#{ kind: "project", id: p.id, title: p.name, project: p.id, project_name: p.name, archived: p.archived == true });
+  }
+  // [table, title column]
+  let kinds = [["todolist", "name"], ["todo", "title"], ["message", "subject"], ["event", "title"],
+    ["card", "title"], ["doc", "title"], ["upload", "filename"]];
+  for k in kinds {
+    let rows = [];
+    try { rows = table(k[0]).where(k[1], "like", q).limit(n).list(); } catch (e) { rows = []; }
+    for r in rows {
+      let hit = #{ kind: k[0], id: r.id, title: r[k[1]], project: r.project, project_name: r["project.name"] };
+      if k[0] == "todo" { hit.todolist = r.todolist; hit.completed = r.completed == true; }
+      if k[0] == "event" { hit.starts_at = r.starts_at; }
+      out.push(hit);
+    }
+  }
+  #{ results: out }

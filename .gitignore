@@ -24,6 +24,8 @@ data/
 .DS_Store
 # --- end managed by Vantage
 
+# Ours: the rebuild's resume point is ours, not a generated README.
+!agents/README.md
 # Ours: Vantage's installed skills and local agent config, screenshots (they show the
 # original's branding), build output and caches.
 /.agents/

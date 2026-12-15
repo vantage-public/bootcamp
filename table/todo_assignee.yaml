@@ -19,7 +19,14 @@ invariants:
   # Clients see the assignees of to-dos they can see.
   id:
     script: |
-      if session.kind == "client" { table.with_condition(surreal::expr("todo.todolist.client_visible = true")); }
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("(todo.todolist.client_visible = true OR project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}) AND role != 'client'))", [key]));
+    exceptions:
+      # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
 hook:
   before_insert: |
     if record.project == () && record.todo != () {

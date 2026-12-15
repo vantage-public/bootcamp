@@ -9,7 +9,7 @@ columns:
   author.name: { type: string, label: Author }
   content: { type: string, flags: [mandatory, title] }
   created_at: { type: timestamp, time_precision: minutes, label: Boosted }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   todo: { type: string, label: To-do, references: todo }
   message: { type: string, references: message }
   event: { type: string, references: event }
@@ -19,6 +19,30 @@ columns:
   comment: { type: string, references: comment }
   chat_line: { type: string, label: Chat line, references: chat_line }
   basecamp_id: { type: int, label: Basecamp id }
+invariants:
+  # A boost is given in one's own name, and only its author changes or removes it.
+  author:
+    script: |
+      let me = session.person;
+      table.before_insert(|record| if record.author != me { throw "A boost is given in your own name" });
+      table.before_update(|record, stored| if stored.author != me || record.author != me { throw "Only its author can change a boost" });
+      table.before_delete(|id, row| if row.author != me { throw "Only its author can remove a boost" });
+    exceptions:
+      # The move copies Basecamp boosts under their Basecamp authors.
+      - { type: action, name: move_from_basecamp }
+      # sign_up and accept_invitation re-point a claimed placeholder's boosts (lib/claim.rhai).
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
+      # delete_comment removes the boosts of the comment it deletes.
+      - { type: action, name: delete_comment }
+      # delete_message and delete_event remove the boosts of the item they delete.
+      - { type: action, name: delete_message }
+      - { type: action, name: delete_event }
+      # delete_card and delete_docs_item remove the boosts of what they delete;
+      # set_client_visible copies an item's new client setting onto its boosts.
+      - { type: action, name: delete_card }
+      - { type: action, name: delete_docs_item }
+      - { type: action, name: set_client_visible }
 hook:
   normalise: |
     if op == "insert" {

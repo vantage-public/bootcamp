@@ -14,7 +14,7 @@ columns:
   size: { type: int, label: Size (bytes) }
   file: { type: binary }
   position: { type: int }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   uploaded_by: { type: string, label: Uploaded by, references: { table: person, kind: has_one, name: uploaded_by } }
   uploaded_by.name: { type: string, label: Uploaded by }
   created_at: { type: timestamp, time_precision: minutes, label: Uploaded }
@@ -23,11 +23,37 @@ columns:
 references:
   comments: { table: comment, kind: has_many, foreign_key: upload }
   boosts: { table: boost, kind: has_many, foreign_key: upload }
+invariants:
+  # "Visible to clients" changes only through set_client_visible, which carries it to what is
+  # inside, the folders above, and the comments, boosts and activity lines.
+  id:
+    script: |
+      table.before_update(|record, stored| {
+        if record.client_visible != stored.client_visible { throw "Change who sees it with the \"Visible to clients\" switch"; }
+      });
+    exceptions:
+      - { type: action, name: set_client_visible }
+  # The uploader never changes (it decides who may change and delete it), except through the
+  # placeholder hand-over (lib/claim.rhai) run by accept_invitation and sign_up.
+  uploaded_by:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.uploaded_by}` != `${stored.uploaded_by}` { throw "The uploader of a file can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {
       if record.created_at == () { record.created_at = now(); }
       if record.uploaded_by == () && session != () && session.person != () { record.uploaded_by = session.person; }
+    }
+    // A file's type is kept only when it is safe to serve (lib/filetype.rhai): no HTML or SVG.
+    // This covers every write path (start_upload, the move, a direct patch of content_type).
+    if record.content_type != () {
+      import "filetype" as filetype;
+      record.content_type = filetype::safe_content_type(record.content_type);
     }
     record
   before_insert: |
@@ -35,4 +61,20 @@ hook:
       let p = table("folder").get(record.folder);
       if p != () { record.project = p.project; }
     }
+    // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
+    if record.client_visible != true {
+      import "team" as team;
+      let why = team::team_refusal(table("membership"), session, record.project, "Items hidden from clients");
+      if why != () { throw why; }
+    }
     record
+  validate: |
+    // Fixed after it is made: its project and uploaded_by (delete_docs_item lets a client delete
+    // only a file they added). A move stays inside the project (lib/team.rhai).
+    if op != "insert" {
+      import "team" as team;
+      let why = team::fixed_refusal(table("person"), session, stored, record, "uploaded_by", "a file");
+      if why != () { throw why; }
+      let bad = team::folder_refusal(table("folder"), stored, record);
+      if bad != () { throw bad; }
+    }

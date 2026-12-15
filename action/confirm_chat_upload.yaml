@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Step 2 of attaching a file in chat: checks the bytes arrived whole. With `failed: true` (the
+# browser's PUT failed), or when the bytes are missing or short, the line is removed again.
+kind: script
+label: Confirm a chat file
+params:
+  line: { type: string }
+  failed: { type: bool, required: false }
+returns:
+  line: { type: string }
+  size: { type: int }
+body: |
+  let lines = table("chat_line");
+  // first() reads like a list: without the bytes.
+  let l = lines.where("id", args.line).first();
+  if l == () { fail("No such chat line"); }
+  if `${l.author}` != `${session.person}` && !session.is_desktop() { fail("Only the person who attached it can confirm a file"); }
+  if args.failed == true {
+    lines.delete(l.id);
+    return #{ line: args.line, size: 0 };
+  }
+  let head = lines.action("head", #{ id: l.id, column: "file" });
+  if head == () || head.size != l.size {
+    lines.delete(l.id);
+    fail("The file didn't arrive whole; try attaching it again");
+  }
+  #{ line: args.line, size: head.size }

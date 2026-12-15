@@ -14,12 +14,33 @@ columns:
   author: { type: string, references: { table: person, kind: has_one, name: author } }
   author.name: { type: string, label: Author }
   created_at: { type: timestamp, time_precision: minutes, label: Posted }
-  client_visible: { type: bool, label: Clients see it, default: false }
+  client_visible: { type: bool, label: Visible to clients, default: false }
   basecamp_id: { type: int, label: Basecamp id }
   comment_count: { type: int, label: Comments, rollup: { relation: comments, op: count } }
 references:
   comments: { table: comment, kind: has_many, foreign_key: message }
   boosts: { table: boost, kind: has_many, foreign_key: message }
+invariants:
+  # "Visible to clients" changes only through set_client_visible, which carries the new setting
+  # to the message's comments, boosts and activity lines. Who may edit at all is the validate hook.
+  id:
+    script: |
+      table.before_update(|record, stored| {
+        if record.client_visible != stored.client_visible { throw "Change who sees it with the \"Visible to clients\" switch"; }
+      });
+    exceptions:
+      - { type: action, name: set_client_visible }
+  # The author never changes: it decides who may edit and delete. The only path that moves it is
+  # the placeholder hand-over (lib/claim.rhai), run by accept_invitation and sign_up with the
+  # invitation's token.
+  author:
+    script: |
+      table.before_update(|record, stored| {
+        if `${record.author}` != `${stored.author}` { throw "The author of a message can't be changed"; }
+      });
+    exceptions:
+      - { type: action, name: accept_invitation }
+      - { type: action, name: sign_up }
 hook:
   normalise: |
     if op == "insert" {
@@ -28,3 +49,19 @@ hook:
     }
     if record.body != () { record.body = html::sanitize(record.body); }
     record
+  before_insert: |
+    // The client_visible rule refuses a client's hidden row; this gives the reason (lib/team.rhai).
+    if record.client_visible != true {
+      import "team" as team;
+      let why = team::team_refusal(table("membership"), session, record.project, "Items hidden from clients");
+      if why != () { throw why; }
+    }
+    record
+  validate: |
+    // Only its author or a project owner changes a message (lib/team.rhai). Comments, boosts
+    // and bookmarks on it have rules of their own.
+    if op != "insert" {
+      import "team" as team;
+      let why = team::editor_refusal(table("membership"), table("person"), session, stored, record, "author", "a message");
+      if why != () { throw why; }
+    }

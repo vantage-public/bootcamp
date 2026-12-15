@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a column of a card table. Its cards are kept: they go to the bottom of the table's
+# triage row (not on hold), so nothing is lost with the column. Triage, Not now and Done can't
+# be deleted.
+kind: script
+label: Delete column
+params:
+  card_column: { type: string }
+returns:
+  moved_cards: { type: int }
+atomic: true
+body: |
+  let col = table("card_column").get(args.card_column);
+  if col == () { fail("That column doesn't exist"); }
+  if col.kind != "column" { fail("Triage, Not now and Done are part of every card table and can't be deleted"); }
+  let triage = table("card_column").where("project", col.project).where("kind", "triage").first();
+  if triage == () { fail("This card table has no triage row to keep the cards in"); }
+  let last = table("card").where("card_column", triage.id).where("on_hold", false).sort("position", "desc").first();
+  let pos = if last == () { 0 } else { last.position };
+  let n = 0;
+  for c in table("card").where("card_column", col.id).sort("position", "asc").list() {
+    pos += 1;
+    n += 1;
+    table("card").patch(c.id, #{ card_column: triage.id, on_hold: false, position: pos });
+  }
+  table("card_column").delete(col.id);
+  #{ moved_cards: n }

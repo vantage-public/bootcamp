@@ -1,0 +1,32 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Write a new doc in a Docs & Files folder, with a line in the project's activity. The doc
+# hook stamps the project and author, cleans the HTML and refuses a client's hidden doc.
+kind: script
+label: New doc
+params:
+  folder: { type: string }
+  title: { type: string }
+  body: { type: string, required: false }
+  client_visible: { type: bool, required: false }
+returns:
+  doc: { type: string }
+atomic: true
+body: |
+  let title = args.title ?? "";
+  title.trim();
+  if title == "" { fail("Give the doc a title"); }
+  let folder = table("folder").get(args.folder);
+  if folder == () { fail("That folder doesn't exist"); }
+  let visible = args.client_visible == true;
+  let last = table("doc").where("folder", folder.id).sort("position", "desc").first();
+  let pos = if last == () { 1 } else { last.position + 1 };
+  let me = session.person;
+  let d = #{ folder: folder.id, project: folder.project, title: title, position: pos, client_visible: visible,
+    author: me, created_at: now(), updated_at: now() };
+  if args.body != () && args.body != "" { d.body = args.body; }
+  let id = table("doc").insert(d);
+  table("activity").insert(#{ project: folder.project, actor: me, verb: "created", subject_kind: "doc", doc: id,
+    summary: title, at: now(), client_visible: visible });
+  let did = `${id}`;
+  if !did.contains(":") { did = `doc:${did}`; }
+  #{ doc: did }

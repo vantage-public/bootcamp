@@ -1,6 +1,7 @@
 # yaml-language-server: $schema=./table-schema-1.json
-# A pending invitation for an email that has no person yet. Signing up with that email, or
-# accepting it by token, turns it into a membership.
+# A pending invitation for an email that has no account yet. Only its secret token (the invite
+# link) turns it into a membership: sign_up with `invite_token`, or accept_invitation signed in.
+# The email alone claims nothing.
 datasource: bootcamp
 title: Invitation
 columns:
@@ -12,8 +13,50 @@ columns:
   token: { type: string, flags: [hidden] }
   invited_by: { type: string, label: Invited by, references: { table: person, kind: has_one, name: invited_by } }
   invited_by.name: { type: string, label: Invited by }
+  # The placeholder person (made by a move from Basecamp) this invitation hands over: accepting
+  # it with its token merges the placeholder's history into the account. Nothing else claims one.
+  person: { type: string, label: For, references: { table: person, kind: has_one, name: person } }
+  person.name: { type: string, label: For }
   created_at: { type: timestamp, time_precision: minutes, label: Sent }
   accepted_at: { type: timestamp, time_precision: minutes, label: Accepted }
+invariants:
+  # Invitations are withdrawn only through revoke_invitation, which lets their inviter or a
+  # project owner (never a client) delete one. A direct delete is refused for everyone. Nobody
+  # changes whom an invitation is for, its project, role or link directly either (a re-pointed
+  # invitation would hand a placeholder's history to whoever holds its link); accepting it
+  # (accepted_at) and the hand-over (invited_by) still write.
+  id:
+    script: |
+      table.before_delete(|id| throw "Withdraw an invitation with \"Withdraw invitation\" (its sender or a project owner)");
+      table.before_update(|record, stored| {
+        if `${record.person}` != `${stored.person}` || `${record.project}` != `${stored.project}`
+          || record.email != stored.email || record.role != stored.role || record.token != stored.token {
+          throw "An invitation can't be changed; withdraw it and invite again";
+        }
+      });
+    exceptions:
+      - { type: action, name: revoke_invitation }
+      # invite_person replaces (deletes, then makes anew with a fresh token) an open invitation
+      # made for a placeholder's own address and naming nobody yet (owners only).
+      - { type: action, name: invite_person }
+  # Who is invited (emails, roles) is the team's business: only owners and members of the
+  # invitation's project read its invitations, never its clients (keyed on the membership role,
+  # as for card tables). The invitee needs none of it: the invite link carries the token, and the
+  # actions that take it look the invitation up themselves (exceptions below).
+  email:
+    script: |
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}) AND role != 'client')", [key]));
+    exceptions:
+      # Signed out, or not in the project yet: they find the one invitation by its token.
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
+      # Both check the caller's role in the named project first (and are exceptions on the
+      # datasource project rule for the same reason: scenario tests can't run the subquery).
+      - { type: action, name: invite_person }
+      - { type: action, name: revoke_invitation }
 hook:
   normalise: |
     if op == "insert" {

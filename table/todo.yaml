@@ -28,10 +28,18 @@ references:
   comments: { table: comment, kind: has_many, foreign_key: todo }
   boosts: { table: boost, kind: has_many, foreign_key: todo }
 invariants:
-  # Clients see the to-dos of lists marked visible to clients (the list's own rules apply).
+  # To-dos of lists hidden from clients are seen only by the project's team (owner or member
+  # of the row's project, by membership role).
   id:
     script: |
-      if session.kind == "client" { table.with_condition(surreal::expr("todolist.client_visible = true")); }
+      let key = session.person;
+      let i = key.index_of(":");
+      if i >= 0 { key = key.sub_string(i + 1); }
+      table.with_condition(surreal::expr("(todolist.client_visible = true OR project IN (SELECT VALUE project FROM membership WHERE person = type::record('person', {}) AND role != 'client'))", [key]));
+    exceptions:
+      # sign_up and accept_invitation re-point a claimed placeholder's rows (lib/claim.rhai).
+      - { type: action, name: sign_up }
+      - { type: action, name: accept_invitation }
 hook:
   normalise: |
     if op == "insert" {
@@ -39,6 +47,9 @@ hook:
       if record.created_by == () && session != () && session.person != () { record.created_by = session.person; }
     }
     if record.notes != () { record.notes = html::sanitize(record.notes); }
+    // Clearing the notes: SurrealDB refuses a NULL in an option<string> field, so a patch with
+    // null is stored as "" (read as no notes).
+    if op != "insert" && record.notes == () && stored.notes != () { record.notes = ""; }
     record
   before_insert: |
     if record.project == () && record.todolist != () {

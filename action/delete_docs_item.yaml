@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=./action-schema-1.json
+# Delete a folder, doc or file from Docs & Files. A folder goes with everything inside it
+# (sub-folders, docs, files). Each doc and file goes with its comments (and their boosts), its
+# boosts, activity lines and anyone's bookmarks; a file's bytes go with its row. A project's
+# root folder can't be deleted. The project's team may delete anything there; a client only a
+# doc or file they added. An exception on the comment, boost and bookmark rules (they let only
+# a row's own author or person delete it), so the body checks who is asking first.
+kind: script
+label: Delete from Docs & Files
+params:
+  kind: { type: string }   # folder | doc | upload
+  id: { type: string }
+returns:
+  deleted: { type: int }
+body: |
+  if !["folder", "doc", "upload"].contains(args.kind) { fail("Only folders, docs and files are deleted here"); }
+  let item = table(args.kind).get(args.id);
+  if item == () { fail("That item doesn't exist"); }
+  if args.kind == "folder" && item.parent == () { fail("The project's Docs & Files folder can't be deleted"); }
+  if !session.is_desktop() {
+    let mine = table("membership").where("project", item.project).where("person", session.person).first();
+    let team = mine != () && mine.role != "client";
+    let own = if args.kind == "doc" { `${item.author}` == `${session.person}` } else if args.kind == "upload" { `${item.uploaded_by}` == `${session.person}` } else { false };
+    if !team && !own { fail("Only the project's team can delete this"); }
+  }
+  // Everything to delete: [kind, id] pairs, folders after what they hold.
+  let items = [];
+  let folders = [];
+  if args.kind == "folder" {
+    // Each folder once (a parent loop can't make this spin; the folder hook refuses one), and
+    // at most 1,000 of them in one delete.
+    let queue = [item.id];
+    let seen = #{};
+    while queue.len() > 0 {
+      let f = queue.shift();
+      let k = `${f}`;
+      if k in seen { continue; }
+      seen[k] = true;
+      if folders.len() >= 1000 { fail("This folder holds more than 1,000 folders; delete some of them first"); }
+      folders.push(f);
+      for d in table("doc").where("folder", f).list() { items.push(["doc", d.id]); }
+      for u in table("upload").where("folder", f).list() { items.push(["upload", u.id]); }
+      for s in table("folder").where("parent", f).list() { queue.push(s.id); }
+    }
+  } else {
+    items.push([args.kind, item.id]);
+  }
+  atomic {
+    for pair in items {
+      let k = pair[0];
+      let id = pair[1];
+      for x in table("comment").where(k, id).list() {
+        for b in table("boost").where("comment", x.id).list() { table("boost").delete(b.id); }
+        for a in table("activity").where("comment", x.id).list() { table("activity").delete(a.id); }
+        table("comment").delete(x.id);
+      }
+      for b in table("boost").where(k, id).list() { table("boost").delete(b.id); }
+      for a in table("activity").where(k, id).list() { table("activity").delete(a.id); }
+      for m in table("bookmark").where(k, id).list() { table("bookmark").delete(m.id); }
+      table(k).delete(id);
+    }
+    // Innermost folders first.
+    let i = folders.len();
+    while i > 0 {
+      i -= 1;
+      for a in table("activity").where("folder", folders[i]).list() { table("activity").delete(a.id); }
+      table("folder").delete(folders[i]);
+    }
+  };
+  #{ deleted: items.len() + folders.len() }

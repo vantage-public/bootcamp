@@ -5,5 +5,10 @@ body:
     name: bookmarks
     observe: bookmark
     params:
-      columns: [title, subject_kind, person.name, project.name, created_at]
+      columns:
+        title: {}
+        subject_kind: { label: Item, labels: { project: Project, todolist: To-do list, todo: To-do, message: Message, event: Event, card: Card, doc: Doc, upload: File, folder: Folder, comment: Comment, chat_line: Chat line } }
+        person.name: { label: Person }
+        project.name: { label: Project }
+        created_at: { label: Bookmarked, render: relative }
       default_sort: { column: created_at, direction: desc }

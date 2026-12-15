@@ -5,5 +5,11 @@ body:
     name: invitations
     observe: invitation
     params:
-      columns: [email, project.name, role, invited_by.name, created_at, accepted_at]
+      columns:
+        email: {}
+        project.name: { label: Project }
+        role: { labels: { owner: Owner, member: Member, client: Client }, color: { magenta: [owner], blue: [member], cyan: [client] } }
+        invited_by.name: { label: Invited by }
+        created_at: { label: Sent, render: relative }
+        accepted_at: { label: Accepted }
       default_sort: { column: created_at, direction: desc }

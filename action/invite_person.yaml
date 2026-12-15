@@ -1,14 +1,22 @@
 # yaml-language-server: $schema=./action-schema-1.json
-# Invite someone into a project by email (any member who isn't a client may). An existing
-# person gets a membership at once; an unknown email gets a pending invitation whose token
-# makes the invite link (/invite/<token>). Listed as an exception on person's own rule: it
-# looks the invitee up by email among everyone, and reads nothing else of them.
+# Invite someone into a project by email (any member who isn't a client may; only owners invite
+# an owner). An existing account gets a membership at once (emails aren't verified; SSO will
+# replace sign-up); an unknown email gets a pending invitation whose token makes the invite link
+# (/invite/<token>). A placeholder from a move (found by email, or named by `placeholder`) gets an
+# invitation that names it (invitation.person): only the project's owners may do that, and only
+# for a placeholder this project's rows or memberships name. Whoever accepts such an invitation
+# takes over the placeholder's rows in this project, so accept_invitation and sign_up refuse its
+# inviter and the project's team. Listed as an exception on person's own rule: it looks the
+# invitee up by email or id among everyone, and reads nothing else of them.
 kind: script
 label: Invite people
 params:
   project: { type: string }
   email: { type: string }
   role: { type: string, required: false }
+  # A placeholder person (from a move) the invitee is: accepting hands its rows in this project
+  # over. Owners only; the placeholder must be named by this project.
+  placeholder: { type: string, required: false }
 returns:
   result: { type: string }
   person: { type: string, required: false }
@@ -16,22 +24,54 @@ returns:
   token: { type: string, required: false }
 body: |
   let role = args.role ?? "member";
-  if !["member", "client", "owner"].contains(role) { fail("Pick member or client"); }
+  if !["member", "client", "owner"].contains(role) { fail("Pick owner, member or client"); }
   let email = args.email ?? "";
   email.trim();
   email = email.to_lower();
   if !email.contains("@") { fail("Enter a valid email"); }
   let me = session.person;
+  // The desktop (the operator) counts as an owner.
+  let is_owner = session.is_desktop();
   if !session.is_desktop() {
     let mine = table("membership").where("project", args.project).where("person", me).first();
     if mine == () { fail("You are not in this project"); }
     if mine.role == "client" { fail("Clients can't invite people"); }
+    is_owner = mine.role == "owner";
   }
-  let project = table("project").get(args.project);
-  if project == () { fail("No such project"); }
+  if role == "owner" && !is_owner { fail("Only the project's owners can invite another owner"); }
+  // (A caller's membership already proves the project exists; the desktop has none.)
+  if session.is_desktop() && table("project").get(args.project) == () { fail("No such project"); }
   let who = if session.is_desktop() { "Someone" } else { session.name };
 
+  // Synthetic addresses of placeholders reach nobody; an invitation to one would only hand its
+  // token (and the placeholder) to whoever made it.
+  if email.ends_with("@placeholder.invalid") { fail("Enter the person's real email address"); }
+
+  // A placeholder (made by a move from Basecamp) is never added directly: the invitation names
+  // it, and whoever accepts the link takes over its rows in this project. `placeholder` names
+  // one whose Basecamp email was missing; otherwise the email finds it.
+  let ph = ();
+  if args.placeholder != () && args.placeholder != "" {
+    if !is_owner { fail("Only the project's owners can invite someone for a person moved from Basecamp"); }
+    ph = table("person").get(args.placeholder);
+    if ph == () || ph.placeholder != true { fail("That person has already signed up"); }
+  }
   let person = table("person").where("email", email).first();
+  if person != () && person.placeholder == true {
+    if ph == () {
+      if !is_owner { fail("This address belongs to a person moved from Basecamp: ask a project owner to invite them"); }
+      ph = person;
+    }
+    person = ();
+  }
+  // Only a placeholder this project names (a membership in it, or rows of it the placeholder
+  // wrote, was assigned or took part in) can be handed over through this project's invitation.
+  if ph != () {
+    import "claim" as c;
+    let tables = #{};
+    for k in c::tables_needed() { tables[k] = table(k); }
+    if !c::named_in_project(tables, ph.id, `${args.project}`) { fail("That person has no history in this project"); }
+  }
   if person != () {
     if table("membership").where("project", args.project).where("person", person.id).count() > 0 {
       return #{ result: "already_member", person: `${person.id}` };
@@ -46,14 +86,31 @@ body: |
   }
 
   let open = table("invitation").where("project", args.project).where("email", email).where("accepted_at", "is", null()).first();
+  // An open invitation a placeholder is attached to is replaced, never patched: a link handed out
+  // earlier must not start claiming the placeholder.
+  let replace = ();
   if open != () {
-    return #{ result: "already_invited", invitation: `${open.id}`, token: open.token };
+    if open.role != role { fail(`This address already has an open invitation as ${open.role}; withdraw it first`); }
+    if ph != () && `${open.person}` != `${ph.id}` {
+      // Only an invitation made for the placeholder's own address, and naming nobody yet, is
+      // replaced (owners only: `ph` is set for owners alone).
+      if open.person != () || ph.email != email { fail("This address already has an open invitation; withdraw it first"); }
+      replace = open.id;
+    } else {
+      // The link goes back only to someone who could have made that invitation: owners always,
+      // members for a member or client invitation that names no placeholder.
+      let could = is_owner || (["member", "client"].contains(open.role) && open.person == ());
+      if !could { return #{ result: "already_invited", invitation: `${open.id}` }; }
+      return #{ result: "already_invited", invitation: `${open.id}`, token: open.token };
+    }
   }
   let token = random_string(24);
-  // atomic: the invitation and its activity line land together.
+  // atomic: the replaced invitation goes, the new one and its activity line land together.
   let inv = atomic {
-    let inv = table("invitation").insert(#{ project: args.project, email: email, role: role, token: token,
-      invited_by: me, created_at: now() });
+    if replace != () { table("invitation").delete(replace); }
+    let row = #{ project: args.project, email: email, role: role, token: token, invited_by: me, created_at: now() };
+    if ph != () { row.person = ph.id; }
+    let inv = table("invitation").insert(row);
     table("activity").insert(#{ project: args.project, actor: me, verb: "invited", subject_kind: "project",
       summary: `${who} invited ${email}`, at: now(), client_visible: false });
     inv

@@ -12,8 +12,11 @@ DEFINE FIELD IF NOT EXISTS kind ON person TYPE string DEFAULT "member" ASSERT $v
 DEFINE FIELD IF NOT EXISTS password_hash ON person TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS created_at ON person TYPE datetime DEFAULT time::now();
 DEFINE FIELD IF NOT EXISTS basecamp_id ON person TYPE option<int>;
--- A person a move from Basecamp created (no password yet); sign_up with the same email claims the row.
+-- A person a move from Basecamp created (no password yet). Only an invitation that names the
+-- row (invitation.person), accepted with its token, claims it.
 DEFINE FIELD IF NOT EXISTS placeholder ON person TYPE bool DEFAULT false;
+-- Rows made before the field existed read NONE, which a later patch can't coerce.
+UPDATE person SET placeholder = false WHERE placeholder = NONE;
 DEFINE INDEX OVERWRITE person_email ON person FIELDS email UNIQUE;
 
 DEFINE TABLE IF NOT EXISTS session SCHEMAFULL;
@@ -45,6 +48,8 @@ DEFINE FIELD IF NOT EXISTS email ON invitation TYPE string;
 DEFINE FIELD IF NOT EXISTS role ON invitation TYPE string DEFAULT "member" ASSERT $value IN ["owner", "member", "client"];
 DEFINE FIELD IF NOT EXISTS token ON invitation TYPE string;
 DEFINE FIELD IF NOT EXISTS invited_by ON invitation TYPE option<record<person>>;
+-- The placeholder person (made by a move) this invitation hands over when accepted with its token.
+DEFINE FIELD IF NOT EXISTS person ON invitation TYPE option<record<person>>;
 DEFINE FIELD IF NOT EXISTS created_at ON invitation TYPE datetime DEFAULT time::now();
 DEFINE FIELD IF NOT EXISTS accepted_at ON invitation TYPE option<datetime>;
 DEFINE INDEX IF NOT EXISTS invitation_email ON invitation FIELDS email;
@@ -221,6 +226,7 @@ DEFINE FIELD IF NOT EXISTS created_at ON chat_line TYPE datetime DEFAULT time::n
 DEFINE FIELD IF NOT EXISTS file ON chat_line TYPE option<bytes>;
 DEFINE FIELD IF NOT EXISTS filename ON chat_line TYPE option<string>;
 DEFINE FIELD IF NOT EXISTS content_type ON chat_line TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS size ON chat_line TYPE option<int>;
 DEFINE FIELD IF NOT EXISTS basecamp_id ON chat_line TYPE option<int>;
 DEFINE INDEX IF NOT EXISTS chat_line_at ON chat_line FIELDS project, created_at;
 
@@ -287,6 +293,12 @@ DEFINE FIELD IF NOT EXISTS card ON bookmark TYPE option<record<card>>;
 DEFINE FIELD IF NOT EXISTS doc ON bookmark TYPE option<record<doc>>;
 DEFINE FIELD IF NOT EXISTS upload ON bookmark TYPE option<record<upload>>;
 DEFINE INDEX IF NOT EXISTS bookmark_person ON bookmark FIELDS person;
+
+-- When each person last looked at their notifications (one row per person; private).
+DEFINE TABLE IF NOT EXISTS notification_read SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS person ON notification_read TYPE record<person>;
+DEFINE FIELD IF NOT EXISTS seen_at ON notification_read TYPE datetime DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS notification_read_person ON notification_read FIELDS person UNIQUE;
 
 -- Moves from Basecamp: basecamp_id is optional and unique when set, so a re-run skips copied items.
 DEFINE FIELD IF NOT EXISTS basecamp_id ON message_category TYPE option<int>;
