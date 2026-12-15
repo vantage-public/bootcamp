@@ -2,7 +2,7 @@
 # The `bootcamp` API with its web app on vantage-server:
 #   docker build --build-arg API=bootcamp -t bootcamp .
 ARG WEB_DEV=romaninsh/vantage-web-dev:1.20.0
-ARG SERVER=romaninsh/vantage-server:1.20.1
+ARG SERVER=romaninsh/vantage-server:1.20.2
 
 # The built site is plain files, so this stage runs natively even when the image is for another platform.
 FROM --platform=$BUILDPLATFORM ${WEB_DEV} AS web
