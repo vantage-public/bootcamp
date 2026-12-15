@@ -1,6 +1,7 @@
 # Bootcamp: the desktop app is the admin back office; people use the web app (api/bootcamp.yaml).
 profiles:
   local: { env_file: .env }  # the project's one env file; access tests need a declared profile
+  prod: {}                   # the hosted demo: every value comes from the container's environment
 layout: admin
 home: projects
 # Signed PUT URLs for uploads from the web app (start_upload → presign_put). The page keeps only

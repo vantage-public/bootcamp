@@ -268,3 +268,6 @@ auth:
   local:
     session:
       sign_in: [sign_in, sign_up]
+  prod:
+    session:
+      sign_in: [sign_in, sign_up]

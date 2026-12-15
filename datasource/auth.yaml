@@ -3,6 +3,8 @@
 # and the session table live here, as Vantage requires.
 type: surreal-db
 description: People's sign-in and sessions (local SurrealDB from composer.yaml).
-url: cbor://root:root@surrealdb:8000
-namespace: main
+# The profile picks the server: local = composer.yaml's SurrealDB (.env), prod = the host's
+# (it sets both variables, and the login owns that namespace).
+url: ${secret.surreal_url}
+namespace: ${profile.surreal_ns}
 database: main
